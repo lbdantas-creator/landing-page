@@ -1,0 +1,76 @@
+*{box-sizing:border-box}
+body{display:flex;flex-direction:column;background-color:#181819;color:beige;margin:0;font-family:cursive}
+html,body{margin:0;padding:0}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:24px 30px;background-color:#212529;border-bottom:2px solid #c8b272;position:sticky;top:0;z-index:1000}
+.nome{max-width:250px;width:100%;height:auto}
+.left-links{margin:0;display:flex;flex-wrap:wrap;list-style:none;gap:20px;padding:0}
+.left-links a.active{color:whitesmoke;font-weight:bold}
+a{text-decoration:none;color:#c8b272;font-size:18px}
+a:hover{color:whitesmoke}
+.search{display:flex;align-items:center;gap:8px}
+.search input{width:0;opacity:0;padding:8px 0;border:none;border-bottom:1px solid #c8b272;background:transparent;color:white;outline:none;transition:width .3s ease,opacity .3s ease;font-family:cursive}
+.search.open input{width:200px;opacity:1;padding:8px}
+.search input::placeholder{color:#c8b272}
+.search-toggle{border:none;background:transparent;color:#c8b272;font-size:22px;cursor:pointer}
+.container{display:flex;flex:1;background-image:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.72)),url("../imagens/fundo 3.jpg");background-size:cover;background-position:center;background-repeat:no-repeat;border-bottom:2px solid #c8b272;padding:100px 30px;min-height:300px}
+.parte{display:flex;flex-direction:column;max-width:760px;color:beige}
+.etiqueta{color:#c8b272;letter-spacing:2px;text-transform:uppercase;font-size:14px;margin:0 0 16px}
+.primeiro{margin:0;font-size:40px;line-height:1.25;font-weight:normal}
+.primeiro strong{color:#c8b272}
+p{font-size:18px;margin:0;line-height:1.5}
+#top{margin-top:32px}
+.acoes{display:flex;flex-wrap:wrap;gap:16px;margin-top:48px}
+.botao-especialista{display:inline-flex;align-items:center;justify-content:center;padding:20px 24px;border:1px solid #c8b272;border-radius:50px;background-color:#222121;color:#fff;font-family:cursive;font-size:12px;font-weight:bold;text-transform:uppercase;cursor:pointer;transition:background-color .3s ease,color .3s ease}
+.botao-especialista:hover{background-color:transparent;color:#c8b272}
+.botao-secundario{display:inline-flex;align-items:center;justify-content:center;padding:20px 24px;border:1px solid transparent;border-radius:50px;font-size:12px;font-weight:bold;text-transform:uppercase}
+.secao{padding:64px 30px;border-bottom:2px solid #c8b272}
+.secao.faixa{background-color:#212529}
+.secao h2{color:#c8b272;font-size:34px;margin:0 0 12px;font-weight:normal}
+.subtitulo{max-width:760px;margin-bottom:36px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.card{background-color:#181819;border:1px solid rgba(200,178,114,.35);border-radius:20px;padding:26px;box-shadow:6px 6px 20px rgba(0,0,0,.2);transition:transform .3s ease,box-shadow .3s ease}
+.card:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.card h3{color:#c8b272;font-size:24px;margin:0 0 12px;font-weight:normal;overflow-wrap:anywhere}
+.saiba-mais{display:inline-flex;margin-top:20px;padding:14px 20px;border:1px solid #c8b272;border-radius:50px;background-color:#222121;color:#fff;font-size:13px;font-weight:bold;overflow-wrap:anywhere}
+.saiba-mais:hover{color:#c8b272;background-color:transparent}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.passo{background-color:#181819;border-radius:20px;padding:26px;border:1px solid rgba(200,178,114,.35)}
+.passo span{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid #c8b272;border-radius:50%;color:#c8b272;font-size:20px;margin-bottom:16px}
+.passo h3{color:#c8b272;font-size:22px;margin:0 0 10px;font-weight:normal}
+.faq{display:flex;flex-direction:column;gap:14px;max-width:860px}
+.faq details{background-color:#212529;border:1px solid rgba(200,178,114,.35);border-radius:16px;padding:20px 24px}
+.faq summary{cursor:pointer;color:#c8b272;font-size:19px}
+.faq p{margin-top:12px}
+.chamada{margin-top:56px;text-align:center}
+.chamada .botao-especialista{margin-top:12px}
+.formulario{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px}
+.formulario label{display:flex;flex-direction:column;gap:8px;color:#c8b272;font-size:17px}
+.formulario .campo-largo{grid-column:1/-1}
+.formulario input,.formulario select,.formulario textarea{background-color:#181819;border:1px solid rgba(200,178,114,.5);border-radius:14px;color:#fff;padding:14px 16px;font-family:cursive;font-size:16px;outline:none;width:100%}
+.formulario input:focus,.formulario select:focus,.formulario textarea:focus{border-color:#c8b272}
+.formulario button{justify-self:start}
+footer{background-color:#212529;display:flex;flex-direction:column;align-items:center;position:relative;margin-top:50px}
+.logo-footer{width:100px;height:auto;position:absolute;margin-top:-50px}
+.conteudo-footer{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;width:100%;padding-top:40px}
+.contato-footer{display:flex;flex-direction:column;color:white;padding:20px 0 20px 10px;gap:15px}
+.icones-footer{display:flex;align-items:center;gap:15px}
+.icones-footer img{object-fit:contain;transition:transform .3s ease}
+.icones-footer a:hover img{transform:scale(1.15)}
+.botao-especialista2{margin-right:10px;padding:20px 24px;border:1px solid #c8b272;border-radius:50px;background-color:#222121;color:#fff;font-size:12px;font-weight:bold;text-transform:uppercase;transition:background-color .3s ease,color .3s ease}
+.botao-especialista2:hover{background-color:transparent;color:#c8b272}
+.linha-footer{width:100%;border:none;height:2px;background-color:#c8b272;margin:0}
+#direitos{margin-left:auto;color:grey;font-size:10px;padding:10px}
+.wpp{position:fixed;bottom:10px;right:10px;z-index:1001}
+@media (max-width:760px){
+  header{padding:18px;justify-content:center;text-align:center}
+  .left-links{justify-content:center;gap:14px}
+  .left-links a{font-size:16px}
+  .container{padding:64px 20px}
+  .primeiro{font-size:30px}
+  .secao{padding:48px 20px}
+  .secao h2{font-size:27px}
+  .formulario{grid-template-columns:1fr}
+  .conteudo-footer{justify-content:center;text-align:center}
+  .contato-footer{align-items:center;padding:20px 10px}
+  .botao-especialista2{margin:0 10px 20px}
+}
