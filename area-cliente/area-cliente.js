@@ -528,10 +528,17 @@ var VIEWS = {};
 
 /* ---------------- Autenticação ---------------- */
 function showLogin() {
+  document.title = 'Área do Cliente — Valis Engenharia';
   $('appView').hidden = true;
   $('loginView').hidden = false;
 }
 function showApp() {
+  var titulos = {
+    proprietario: 'Painel do Proprietário — Valis Engenharia',
+    funcionario: 'Painel do Funcionário — Valis Engenharia',
+    cliente: 'Área do Cliente — Valis Engenharia'
+  };
+  document.title = titulos[state.user.role] || titulos.cliente;
   $('loginView').hidden = true;
   $('appView').hidden = false;
   go(menuFor(state.user.role)[0][0]);
@@ -2052,7 +2059,12 @@ var REPORT_LABELS = {
   pendingApprovals: 'Aprovações pendentes', approvedApprovals: 'Aprovações aprovadas',
   documents: 'Documentos', totalDocuments: 'Documentos no total',
   events: 'Compromissos', calculations: 'Cálculos realizados',
-  leads: 'Leads', lost: 'Perdidos'
+  leads: 'Leads', lost: 'Perdidos',
+  projectsByStatus: 'Projetos', crmFunnel: 'Funil do CRM',
+  lead: 'Lead', contato: 'Contato', proposta: 'Proposta',
+  negociacao: 'Negociação', cliente: 'Cliente', perdido: 'Perdido',
+  em_desenvolvimento: 'Em desenvolvimento', aguardando_aprovacao: 'Aguardando aprovação',
+  em_revisao: 'Em revisão', entregue: 'Entregue', pausado: 'Pausado'
 };
 function reportLabel(key) {
   if (REPORT_LABELS[key]) return REPORT_LABELS[key];
@@ -2076,7 +2088,7 @@ VIEWS['proprietario:relatorios'] = function (main) {
         var c = card('chart', reportLabel(key));
         c.classList.add('stat-card');
         c._body.appendChild(el('div', 'stat-value', value));
-        c._body.appendChild(el('div', 'stat-label', reportLabel(key)));
+        c._body.appendChild(el('div', 'stat-label', 'Total'));
         stats.appendChild(finishCard(c));
       } else if (Array.isArray(value) && value.length) {
         lists.push([key, value]);
@@ -2084,10 +2096,10 @@ VIEWS['proprietario:relatorios'] = function (main) {
         Object.keys(value).forEach(function (subKey) {
           var sub = value[subKey];
           if (typeof sub === 'number' || typeof sub === 'string') {
-            var c2 = card('chart', reportLabel(key) + ' — ' + reportLabel(subKey));
+            var c2 = card('chart', reportLabel(key) + ' — ' + (labelOf(PROJECT_STATUS, subKey) !== subKey ? labelOf(PROJECT_STATUS, subKey) : reportLabel(subKey)));
             c2.classList.add('stat-card');
             c2._body.appendChild(el('div', 'stat-value', sub));
-            c2._body.appendChild(el('div', 'stat-label', reportLabel(key) + ' — ' + labelOf(PROJECT_STATUS, subKey)));
+            c2._body.appendChild(el('div', 'stat-label', reportLabel(key)));
             stats.appendChild(finishCard(c2));
           }
         });
@@ -2129,7 +2141,7 @@ VIEWS['proprietario:equipe'] = function (main) {
   return loadUsers(true).then(function (users) {
     clear(main);
     var toolbar = el('div', 'toolbar');
-    toolbar.appendChild(btn('Cadastrar funcionário ou cliente', 'btn-gold', 'plus', function () {
+    toolbar.appendChild(btn('Cadastrar funcionário', 'btn-gold', 'plus', function () {
       openModal({
         title: 'Novo acesso',
         subtitle: 'A pessoa entra com o e-mail e a senha definidos aqui.',
@@ -2141,7 +2153,6 @@ VIEWS['proprietario:equipe'] = function (main) {
             name: 'role', label: 'Tipo de acesso', type: 'select', required: true,
             options: [
               { value: 'funcionario', label: 'Funcionário' },
-              { value: 'cliente', label: 'Cliente Valis' },
               { value: 'proprietario', label: 'Proprietário' }
             ]
           }
@@ -2166,7 +2177,7 @@ VIEWS['proprietario:equipe'] = function (main) {
       return;
     }
     var grid = el('div', 'grid');
-    users.forEach(function (u) {
+    users.filter(function (u) { return u.role !== 'cliente'; }).forEach(function (u) {
       var active = u.active !== false;
       var c = card('team', u.name || 'Usuário');
       var line = el('p');
@@ -2226,6 +2237,51 @@ VIEWS['proprietario:equipe'] = function (main) {
 };
 
 /* ---------------- CRM de clientes (proprietário) ---------------- */
+
+/* Login e senha gerados automaticamente para o cliente */
+function gerarSenha() {
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  var out = '';
+  var buf = new Uint32Array(10);
+  (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(buf) : buf.forEach(function (_, i) { buf[i] = Math.floor(Math.random() * 4294967296); });
+  for (var i = 0; i < 10; i++) out += chars[buf[i] % chars.length];
+  return out;
+}
+function gerarLogin(nome) {
+  var base = String(nome || 'cliente').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z ]/g, '').trim().split(/\s+/).slice(0, 2).join('.') || 'cliente';
+  return base + Math.floor(1000 + Math.random() * 9000) + '@cliente.valisengenharia.com.br';
+}
+function mostrarCredenciais(nome, login, senha, onDone) {
+  var body = el('div');
+  body.appendChild(el('p', '', 'Acesso criado para ' + nome + '. Guarde e envie estes dados para o cliente:'));
+  body.appendChild(kvGrid([['Login', login], ['Senha', senha]]));
+  body.appendChild(el('p', 'field-hint', 'Você pode alterar a senha depois, no card do cliente no CRM, em "Alterar senha do acesso".'));
+  return openModal({
+    title: 'Login e senha do cliente',
+    bodyNode: body,
+    fields: [],
+    submitLabel: 'Copiar login e senha',
+    submitIcon: 'key',
+    onSubmit: function () {
+      var texto = 'Login: ' + login + '\nSenha: ' + senha;
+      if (navigator.clipboard) navigator.clipboard.writeText(texto);
+      toast('Login e senha copiados.');
+      if (onDone) onDone();
+      return Promise.resolve();
+    }
+  });
+}
+function criarAcessoCliente(clientId, nome, email, onDone) {
+  var login = email || gerarLogin(nome);
+  var senha = gerarSenha();
+  return api('/crm/clients/' + encodeURIComponent(clientId) + '/convert', {
+    method: 'POST', body: { email: login, password: senha }
+  }).then(function () {
+    return mostrarCredenciais(nome, login, senha, onDone);
+  });
+}
+
 function crmFormFields(client) {
   return [
     { name: 'name', label: 'Nome', required: true, value: client ? client.name : '' },
@@ -2274,9 +2330,19 @@ function crmClientModal(client, onDone) {
       var request = client
         ? api('/crm/clients/' + encodeURIComponent(client.id), { method: 'PATCH', body: payload })
         : api('/crm/clients', { method: 'POST', body: payload });
-      return request.then(function () {
-        toast(client ? 'Cliente atualizado.' : 'Cliente cadastrado no CRM.');
-        if (onDone) onDone();
+      return request.then(function (data) {
+        if (client) {
+          toast('Cliente atualizado.');
+          if (onDone) onDone();
+          return null;
+        }
+        var criado = (data && (data.client || data)) || {};
+        if (!criado.id) { toast('Cliente cadastrado no CRM.'); if (onDone) onDone(); return null; }
+        return criarAcessoCliente(criado.id, payload.name, payload.email, onDone)
+          .catch(function (err) {
+            toast('Cliente cadastrado, mas o acesso não foi criado: ' + err.message, true);
+            if (onDone) onDone();
+          });
       });
     }
   });
@@ -2325,7 +2391,7 @@ function crmConvertModal(client, onDone) {
       'com o e-mail e a senha abaixo, e a etapa do funil vira Cliente.',
     fields: [
       { name: 'email', label: 'E-mail de acesso', type: 'email', required: true, value: client.email || '' },
-      { name: 'password', label: 'Senha inicial', type: 'password', required: true, autocomplete: 'new-password' }
+      { name: 'password', label: 'Senha gerada (pode alterar)', type: 'text', required: true, value: gerarSenha(), autocomplete: 'off' }
     ],
     submitLabel: 'Criar acesso do cliente',
     submitIcon: 'key',
@@ -2333,8 +2399,7 @@ function crmConvertModal(client, onDone) {
       return api('/crm/clients/' + encodeURIComponent(client.id) + '/convert', {
         method: 'POST', body: { email: values.email, password: values.password }
       }).then(function () {
-        toast('Cliente convertido. Já pode entrar na área do cliente.');
-        if (onDone) onDone();
+        return mostrarCredenciais(client.name || 'Cliente', values.email, values.password, onDone);
       });
     }
   });
@@ -2471,9 +2536,27 @@ VIEWS['proprietario:clientes'] = function (main) {
         c._actions.appendChild(btn('Notas', '', 'message', function () {
           crmNotesModal(client, load);
         }));
-        if (client.stage !== 'cliente') {
-          c._actions.appendChild(btn('Converter em cliente com acesso', '', 'key', function () {
-            crmConvertModal(client, load);
+        if (client.convertedUserId) {
+          c._actions.appendChild(btn('Alterar senha do acesso', '', 'key', function () {
+            openModal({
+              title: 'Alterar senha do acesso',
+              subtitle: 'Nova senha para ' + (client.name || 'este cliente') + '. Avise o cliente depois de salvar.',
+              fields: [{ name: 'password', label: 'Nova senha (gerada, pode alterar)', type: 'text', required: true, span: 2, value: gerarSenha(), autocomplete: 'off' }],
+              submitLabel: 'Salvar nova senha',
+              submitIcon: 'key',
+              onSubmit: function (values) {
+                return api('/users/' + encodeURIComponent(client.convertedUserId) + '/reset-password', {
+                  method: 'POST', body: { password: values.password }
+                }).then(function () {
+                  return mostrarCredenciais(client.name || 'Cliente', client.email || '', values.password, load);
+                });
+              }
+            });
+          }));
+        } else if (client.stage !== 'cliente') {
+          c._actions.appendChild(btn('Gerar login e senha', '', 'key', function () {
+            criarAcessoCliente(client.id, client.name, client.email, load)
+              .catch(function (err) { toast(err.message, true); });
           }));
         }
         grid.appendChild(finishCard(c));
