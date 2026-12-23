@@ -3202,6 +3202,89 @@ function crmClientDetail(holder, client, backToList) {
   });
 }
 
+/* Painel comercial do CRM (estilo Salesforce): KPIs, funil, origens, tópicos e recomendações */
+function crmDashboard(holder, dias) {
+  clear(holder);
+  holder.appendChild(loadingState('Carregando painel comercial...'));
+  return apiSoft('/crm/analytics?dias=' + dias).then(function (d) {
+    clear(holder);
+    if (!d || !d.kpis) return;
+    var k = d.kpis;
+    var kpis = el('div', 'crm-kpis');
+    [
+      ['Visitantes do site', k.visitantes, k.visitas + ' visitas'],
+      ['Cliques no site', k.cliques, 'em botões e links'],
+      ['Contatos pelo WhatsApp', k.whatsapp, k.taxaWhatsApp + '% dos visitantes'],
+      ['Leads no CRM', k.leads, k.emNegociacao + ' em negociação'],
+      ['Clientes fechados', k.clientes, k.taxaFechamento + '% de fechamento']
+    ].forEach(function (item) {
+      var c = el('div', 'crm-kpi');
+      c.appendChild(el('span', 'crm-kpi-label', item[0]));
+      c.appendChild(el('strong', 'crm-kpi-valor', String(item[1])));
+      c.appendChild(el('span', 'crm-kpi-sub', item[2]));
+      kpis.appendChild(c);
+    });
+    holder.appendChild(kpis);
+
+    function ranking(titulo, lista, vazio) {
+      var c = card('chart', titulo);
+      if (!lista || !lista.length) {
+        c._body.appendChild(el('p', '', vazio));
+      } else {
+        var max = lista[0].total || 1;
+        lista.slice(0, 6).forEach(function (item) {
+          var row = el('div', 'crm-rank');
+          row.appendChild(el('span', 'crm-rank-nome', item.nome));
+          var bar = el('span', 'crm-rank-bar');
+          var fill = el('span', 'crm-rank-fill');
+          fill.style.width = Math.max(4, Math.round(item.total / max * 100)) + '%';
+          bar.appendChild(fill);
+          row.appendChild(bar);
+          row.appendChild(el('strong', 'crm-rank-total', String(item.total)));
+          c._body.appendChild(row);
+        });
+      }
+      return finishCard(c);
+    }
+    var grid = el('div', 'grid');
+    var funilCard = card('chart', 'Funil de conversão');
+    var maxFunil = Math.max.apply(null, d.funil.map(function (f) { return f.total; }).concat([1]));
+    d.funil.forEach(function (f, i) {
+      var row = el('div', 'crm-rank');
+      row.appendChild(el('span', 'crm-rank-nome', f.etapa));
+      var bar = el('span', 'crm-rank-bar');
+      var fill = el('span', 'crm-rank-fill');
+      fill.style.width = Math.max(3, Math.round(f.total / maxFunil * 100)) + '%';
+      fill.style.opacity = String(1 - i * 0.12);
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el('strong', 'crm-rank-total', String(f.total)));
+      funilCard._body.appendChild(row);
+    });
+    grid.appendChild(finishCard(funilCard));
+    grid.appendChild(ranking('Tópico mais procurado no site', d.topicos,
+      'Ainda sem visitas medidas. A contagem começa a partir da publicação.'));
+    grid.appendChild(ranking('De onde vieram os cliques', d.origens,
+      'Ainda sem origens medidas. Compartilhe o site com ?utm_source=instagram para separar as campanhas.'));
+    grid.appendChild(ranking('Quem chamou no WhatsApp procurava', d.topicosWhats,
+      'Nenhum contato pelo WhatsApp medido ainda.'));
+    grid.appendChild(ranking('Botões e links mais clicados', d.elementos,
+      'Ainda sem cliques medidos.'));
+    grid.appendChild(ranking('Dispositivos dos visitantes', d.dispositivos,
+      'Ainda sem visitas medidas.'));
+    holder.appendChild(grid);
+
+    var insightsCard = card('checkCircle', 'Como transformar leads em clientes');
+    (d.insights || []).forEach(function (ins) {
+      var bloco = el('div', 'crm-insight');
+      bloco.appendChild(el('strong', '', ins.titulo));
+      bloco.appendChild(el('p', '', ins.texto));
+      insightsCard._body.appendChild(bloco);
+    });
+    holder.appendChild(finishCard(insightsCard));
+  });
+}
+
 VIEWS['proprietario:clientes'] = VIEWS['funcionario:clientes'] = function (main) {
   clear(main);
   var searchField = el('div', 'field');
@@ -3240,8 +3323,24 @@ VIEWS['proprietario:clientes'] = VIEWS['funcionario:clientes'] = function (main)
   }
   main.appendChild(toolbar);
 
+  var dashHolder = el('div');
+  var periodo = 30;
+  if (state.user.role === 'proprietario') {
+    var dashToolbar = el('div', 'toolbar');
+    dashToolbar.appendChild(el('h2', 'section-title', 'Painel comercial'));
+    [7, 30, 90].forEach(function (d) {
+      dashToolbar.appendChild(btn(d + ' dias', d === periodo ? 'btn-gold btn-small' : 'btn-small', null, function () {
+        periodo = d;
+        crmDashboard(dashHolder, periodo);
+      }));
+    });
+    main.appendChild(dashToolbar);
+    main.appendChild(dashHolder);
+    crmDashboard(dashHolder, periodo);
+  }
   var funnelHolder = el('div');
   main.appendChild(funnelHolder);
+  var modoPipeline = false;
   var holder = el('div');
   main.appendChild(holder);
 
@@ -3284,6 +3383,57 @@ VIEWS['proprietario:clientes'] = VIEWS['funcionario:clientes'] = function (main)
             : 'Cadastre o primeiro contato pelo botão "Novo cliente".'));
         return;
       }
+      var toggle = el('div', 'toolbar');
+      toggle.appendChild(btn('Lista', modoPipeline ? 'btn-small' : 'btn-gold btn-small', 'users', function () {
+        modoPipeline = false; load();
+      }));
+      toggle.appendChild(btn('Pipeline', modoPipeline ? 'btn-gold btn-small' : 'btn-small', 'chart', function () {
+        modoPipeline = true; load();
+      }));
+      holder.appendChild(toggle);
+      if (modoPipeline) {
+        var board = el('div', 'crm-pipeline');
+        CRM_STAGES.forEach(function (stage) {
+          var col = el('div', 'crm-coluna');
+          var daEtapa = clients.filter(function (c) { return (c.stage || 'lead') === stage[0]; });
+          var head = el('div', 'crm-coluna-head');
+          head.appendChild(el('strong', '', stage[1]));
+          head.appendChild(badge(String(daEtapa.length), 'muted'));
+          col.appendChild(head);
+          daEtapa.forEach(function (client) {
+            var cardEl = el('div', 'crm-card-cliente');
+            cardEl.draggable = state.user.role === 'proprietario';
+            cardEl.appendChild(el('strong', '', client.name || 'Cliente'));
+            var meta = [client.company, client.phone].filter(Boolean).join(' · ');
+            if (meta) cardEl.appendChild(el('span', 'item-meta', meta));
+            if (client.nextAction) {
+              cardEl.appendChild(el('span', 'item-meta', 'Próxima ação: ' + client.nextAction +
+                (client.nextActionDate ? ' — ' + fmtDate(client.nextActionDate) : '')));
+            }
+            cardEl.addEventListener('click', function () { crmClientDetail(holder, client, load); });
+            cardEl.addEventListener('dragstart', function (ev) {
+              ev.dataTransfer.setData('text/plain', String(client.id));
+            });
+            col.appendChild(cardEl);
+          });
+          col.addEventListener('dragover', function (ev) { ev.preventDefault(); col.classList.add('arrastando'); });
+          col.addEventListener('dragleave', function () { col.classList.remove('arrastando'); });
+          col.addEventListener('drop', function (ev) {
+            ev.preventDefault();
+            col.classList.remove('arrastando');
+            var id = ev.dataTransfer.getData('text/plain');
+            if (!id) return;
+            api('/crm/clients/' + encodeURIComponent(id), {
+              method: 'PATCH', body: { stage: stage[0] }
+            }).then(function () { toast('Etapa atualizada.'); load(); })
+              .catch(function (err) { toast(err.message, true); });
+          });
+          board.appendChild(col);
+        });
+        holder.appendChild(board);
+        holder.appendChild(el('p', 'item-meta',
+          'Arraste o card do cliente para outra coluna para mudar a etapa. Clique no card para abrir a ficha completa.'));
+      } else {
       var list = el('ul', 'item-list client-compact-list');
       clients.forEach(function (client) {
         var li = el('li');
@@ -3301,6 +3451,7 @@ VIEWS['proprietario:clientes'] = VIEWS['funcionario:clientes'] = function (main)
         list.appendChild(li);
       });
       holder.appendChild(list);
+      }
     }).catch(function (err) {
       clear(holder);
       holder.appendChild(errorState(err.message, load));

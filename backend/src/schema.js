@@ -167,6 +167,18 @@ CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
 CREATE INDEX IF NOT EXISTS idx_events_project ON events(project_id);
 CREATE INDEX IF NOT EXISTS idx_documents_project ON documents(project_id);
+CREATE TABLE IF NOT EXISTS site_events (
+  id TEXT PRIMARY KEY,
+  tipo TEXT NOT NULL,
+  pagina TEXT,
+  topico TEXT,
+  elemento TEXT,
+  origem TEXT,
+  dispositivo TEXT,
+  sessao TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_site_events_created ON site_events(created_at);
 CREATE INDEX IF NOT EXISTS idx_requests_project ON change_requests(project_id);
 ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS tipo TEXT;
 ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS urgencia TEXT;
