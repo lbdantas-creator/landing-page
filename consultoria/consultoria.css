@@ -77,3 +77,11 @@ footer{background-color:#212529;display:flex;flex-direction:column;align-items:c
 
 /* Botão de WhatsApp nas cores do site: dourado Valis em vez do verde */
 .wpp img, img[src$="wpp.png"]{filter:hue-rotate(-85deg) saturate(.55) brightness(.98) drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+
+/* Perguntas frequentes no padrão da página de PPCI */
+.faq-titulo{font-family:cursive;font-size:25px;font-weight:normal;color:#c8b272;margin:10px 0 18px;text-transform:uppercase}
+.faq{display:flex;flex-direction:column;gap:7px;max-width:860px}
+.faq details{border:1px solid #c8b272;color:whitesmoke;background-color:#202021;font-family:cursive;border-radius:0;padding:0}
+.faq summary{padding:9px 12px;font-size:15px;cursor:pointer;color:whitesmoke;transition:background-color .3s ease}
+.faq summary:hover{background-color:#303030;color:#c8b272}
+.faq p{padding:12px;font-size:14px;line-height:1.5;color:#dddddd;border-top:1px solid #494039;margin:0}
