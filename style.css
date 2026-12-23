@@ -366,3 +366,6 @@ footer {
     bottom: 10px;
     right: 10px;
 }
+
+/* Botão de WhatsApp nas cores do site: dourado Valis em vez do verde */
+.wpp img, img[src$="wpp.png"]{filter:hue-rotate(-85deg) saturate(.55) brightness(.98) drop-shadow(0 4px 10px rgba(0,0,0,.45))}
