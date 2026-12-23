@@ -1681,6 +1681,44 @@ var PPCI_OCUPACOES = [
   ['E', 'Educacional / cultura física'], ['F', 'Local de reunião de público'], ['G', 'Serviços automotivos e assemelhados'],
   ['H', 'Serviços de saúde e institucionais'], ['I', 'Industrial'], ['J', 'Depósito'], ['L', 'Explosivos'], ['M', 'Especial']
 ];
+
+/* Ocupações por grupo com carga de incêndio específica (MJ/m²) — tabela IT 14 (CBMBA/CBPMESP) */
+var PPCI_OCUPACOES_DETALHE = {
+  A: [['A-1', 'Casas térreas ou sobrados', 300], ['A-2', 'Apartamentos / edifício residencial', 300],
+      ['A-3', 'Habitação coletiva / pensionato / alojamento', 300]],
+  B: [['B-1', 'Hotel / motel / albergue', 500], ['B-2', 'Apart-hotel / flat', 500]],
+  C: [['C-1', 'Comércio com baixa carga (automóveis, ferragens, eletrodomésticos)', 300],
+      ['C-2', 'Loja / comércio em geral', 600], ['C-2', 'Shopping / loja de departamentos', 600],
+      ['C-2', 'Drogaria / farmácia com depósito', 1000], ['C-2', 'Materiais de construção', 800],
+      ['C-3', 'Centro de compras', 600]],
+  D: [['D-1', 'Escritório / repartição', 700], ['D-2', 'Agência bancária', 300],
+      ['D-1', 'Agência de correios / copiadora', 400], ['D-3', 'Serviço de reparação (oficina)', 300],
+      ['D-4', 'Laboratório', 300], ['D-4', 'Laboratório químico', 500]],
+  E: [['E-1', 'Escola de ensino fundamental/médio', 300], ['E-2', 'Escola especial / cursos', 300],
+      ['E-3', 'Academia / espaço de cultura física', 300], ['E-4', 'Centro de treinamento profissional', 300],
+      ['E-5', 'Pré-escola / creche', 300], ['E-6', 'Escola para pessoas com deficiência', 300]],
+  F: [['F-1', 'Biblioteca / museu / arquivo', 2000], ['F-2', 'Igreja / templo / velório', 200],
+      ['F-3', 'Centro esportivo / estádio', 150], ['F-4', 'Estação / terminal de passageiros', 200],
+      ['F-5', 'Teatro / cinema', 600], ['F-6', 'Casa noturna / boate', 600],
+      ['F-7', 'Salão de festas / auditório', 300], ['F-8', 'Restaurante / lanchonete', 300],
+      ['F-9', 'Recreação pública / parque', 200], ['F-10', 'Exposição / feira', 500],
+      ['F-11', 'Clube social', 300], ['F-12', 'Show / evento temporário', 300]],
+  G: [['G-1', 'Garagem sem acesso de público', 200], ['G-2', 'Garagem com acesso de público', 200],
+      ['G-3', 'Posto de abastecimento de combustível', 400], ['G-4', 'Oficina / manutenção de veículos', 300],
+      ['G-5', 'Hangar', 200], ['G-6', 'Estacionamento de veículos de carga', 300]],
+  H: [['H-1', 'Hospital veterinário', 300], ['H-2', 'Clínica / consultório sem internação', 300],
+      ['H-3', 'Hospital com internação', 300], ['H-4', 'Repartição pública / quartel', 300],
+      ['H-5', 'Asilo / orfanato / instituição assistencial', 300], ['H-6', 'Presídio / instituição penal', 300]],
+  I: [['I-1', 'Indústria de baixo risco', 300], ['I-2', 'Indústria de médio risco', 700],
+      ['I-3', 'Indústria de alto risco', 1200]],
+  J: [['J-1', 'Depósito de baixo risco', 300], ['J-2', 'Depósito de médio risco', 700],
+      ['J-3', 'Depósito de alto risco', 1200], ['J-4', 'Depósito de líquidos inflamáveis', 2000]],
+  L: [['L-1', 'Comércio de explosivos', 1200], ['L-2', 'Indústria de explosivos', 1200],
+      ['L-3', 'Depósito de explosivos', 1200]],
+  M: [['M-1', 'Túnel', 300], ['M-2', 'Central de GLP / gás', 500], ['M-3', 'Central de energia', 300],
+      ['M-5', 'Silo', 700], ['M-7', 'Pátio de contêineres', 700], ['M-8', 'Agronegócio / fazenda', 300]]
+};
+
 function ppciClassificar(d) {
   var uf = d.uf || 'BA';
   var est = PPCI_ESTADOS[uf] || PPCI_ESTADOS.BA;
@@ -1814,7 +1852,7 @@ function ppciRelatorioHtml(d, r) {
     linha('Município / UF', (d.cidade || 'Não informado') + ' / ' + r.uf) + '</table>' +
     '<div class="secao">2. Caracterização da Edificação</div><table>' +
     linha('Tipo de Ocupação', d.ocupacao || ocup) +
-    linha('Grupo / Divisão', d.ocupacaoGrupo + ' — ' + ocup) +
+    linha('Grupo / Divisão', (d.divisao || d.ocupacaoGrupo) + ' — ' + ocup) +
     linha('Área Construída', d.area ? d.area + ' m²' : '') +
     linha('Altura', d.altura ? d.altura + ' m' : '') +
     linha('Número de Pavimentos', d.pavimentos ? d.pavimentos + ' pavimento(s)' : '') +
@@ -1840,7 +1878,7 @@ function ppciRelatorioHtml(d, r) {
     'enquadramento e das medidas de proteção depende de vistoria técnica presencial, análise de projetos e ' +
     'verificação das condições reais da edificação, bem como da edição vigente da norma estadual no protocolo.</p></div>' +
     '<div class="assinatura"><div class="risco"></div>' + esc(d.responsavel || 'Ellen Libório') +
-    '<br>Engenheira Civil — ' + esc(d.registro || 'CREA/BA ____________') + '<br>Valis Engenharia</div>' +
+    '<br>Engenheira Civil — ' + esc(d.registro || 'CREA-BA nº 0520187083') + '<br>Valis Engenharia</div>' +
     '<p class="rodape">Relatório emitido em ' + hoje + '. Documento técnico preliminar de referência interna — Valis Engenharia.</p>' +
     '<p class="noprint" style="text-align:center"><button class="btn" onclick="window.print()">Baixar PDF / Imprimir</button></p>' +
     '</body></html>';
@@ -1901,7 +1939,7 @@ function ppciForm(main, projects, prefill) {
   var inUf = selecao(Object.keys(PPCI_ESTADOS).map(function (uf) {
     return [uf, PPCI_ESTADOS[uf].nome + ' (' + uf + ')'];
   }), 'BA');
-  var inOcupacao = texto('Digite a ocupação — ex.: agência bancária, loja, escola');
+  var inOcupacao = el('select');
   var inGrupo = selecao(PPCI_OCUPACOES.map(function (o) { return [o[0], o[0] + ' — ' + o[1]]; }), 'D');
   var inCarga = numero('Digite o valor em MJ/m²');
   var normaInfo = el('p', 'item-meta');
@@ -1910,7 +1948,7 @@ function ppciForm(main, projects, prefill) {
     campo('CPF / CNPJ', inDocumento), campo('Município', inCidade),
     campo('Endereço da edificação', inEndereco, true),
     campo('Selecione o estado', inUf), campo('Grupo de ocupação', inGrupo),
-    campo('Ocupação', inOcupacao, true),
+    campo('Ocupação (carrega conforme o grupo)', inOcupacao, true),
     campo('Carga de incêndio (MJ/m²)', inCarga)
   ]);
   form.appendChild(normaInfo);
@@ -1953,24 +1991,48 @@ function ppciForm(main, projects, prefill) {
   carac._body.appendChild(risco('Gás (GLP)', 'Possui central de gás?', chkGlp, inGlp));
 
   var inResponsavel = texto('Responsável técnico', 'Ellen Libório');
-  var inRegistro = texto('Ex.: CREA/BA 000000');
-  var inProjeto = selecao([['', 'Não salvar em projeto']].concat(
+  var inRegistro = texto('Registro profissional', 'CREA-BA nº 0520187083');
+  var inProjeto = selecao([['', 'Criar projeto novo para este relatório']].concat(
     (projects || []).map(function (p) { return [p.id, projectTitle(p)]; })),
     prefill ? prefill.id : '');
   secao('Relatório', [
     campo('Responsável técnico', inResponsavel), campo('Registro profissional', inRegistro),
-    campo('Salvar relatório nos documentos do projeto', inProjeto, true)
+    campo('Documento salvo em (obrigatório)', inProjeto, true)
   ]);
 
   var resultado = el('div', 'ppci-resultado');
   form.appendChild(resultado);
   main.appendChild(form);
 
+  function carregarOcupacoes() {
+    var lista = PPCI_OCUPACOES_DETALHE[inGrupo.value] || [];
+    clear(inOcupacao);
+    lista.forEach(function (o, i) {
+      var opt = el('option', '', o[0] + ' — ' + o[1] + ' (' + o[2] + ' MJ/m²)');
+      opt.value = String(i);
+      inOcupacao.appendChild(opt);
+    });
+    aplicarCarga();
+  }
+  function ocupacaoSelecionada() {
+    var lista = PPCI_OCUPACOES_DETALHE[inGrupo.value] || [];
+    return lista[Number(inOcupacao.value) || 0] || null;
+  }
+  function aplicarCarga() {
+    var o = ocupacaoSelecionada();
+    if (o) inCarga.value = o[2];
+  }
+  inGrupo.addEventListener('change', function () { carregarOcupacoes(); atualizar(); });
+  inOcupacao.addEventListener('change', function () { aplicarCarga(); atualizar(); });
+  carregarOcupacoes();
+
   function dados() {
     return {
       cliente: inCliente.value.trim(), documento: inDocumento.value.trim(),
       endereco: inEndereco.value.trim(), cidade: inCidade.value.trim(), uf: inUf.value,
-      ocupacao: inOcupacao.value.trim(), ocupacaoGrupo: inGrupo.value, carga: inCarga.value,
+      ocupacao: (ocupacaoSelecionada() ? ocupacaoSelecionada()[1] : ''),
+      divisao: (ocupacaoSelecionada() ? ocupacaoSelecionada()[0] : ''),
+      ocupacaoGrupo: inGrupo.value, carga: inCarga.value,
       area: inArea.value, altura: inAltura.value, pavimentos: inPav.value,
       lotacao: inLotacao.value, subsolo: inSubsolo.value,
       patrimonio: inPatrimonio.value === 'sim',
@@ -2002,30 +2064,49 @@ function ppciForm(main, projects, prefill) {
       resultado.appendChild(el('p', 'ppci-criterio', c));
     });
     var actions = el('div', 'card-actions');
-    actions.appendChild(btn('Gerar relatório em PDF', 'btn-gold btn-block', 'doc', function () {
-      var html = ppciRelatorioHtml(dados(), ppciClassificar(dados()));
+    actions.appendChild(btn('Gerar relatório em PDF (salva no projeto)', 'btn-gold btn-block', 'doc', function () {
+      var dd = dados();
+      if (!dd.cliente) { toast('Informe o nome do cliente para salvar o relatório.', true); return; }
+      var html = ppciRelatorioHtml(dd, ppciClassificar(dd));
       var w = window.open('', '_blank');
       if (!w) { toast('Permita pop-ups para abrir o relatório.', true); return; }
       w.document.write(html);
       w.document.close();
-    }));
-    if (inProjeto.value) {
-      actions.appendChild(btn('Salvar relatório no projeto', '', 'upload', function () {
-        var dd = dados();
-        var html = ppciRelatorioHtml(dd, ppciClassificar(dd));
-        var nome = 'Relatório de classificação PPCI — ' + (dd.cliente || 'cliente') + '.html';
-        api('/documents', {
+      var nome = 'Relatório de classificação PPCI — ' + dd.cliente + '.html';
+      var garantirProjeto = inProjeto.value
+        ? Promise.resolve(inProjeto.value)
+        : api('/projects', {
+            method: 'POST',
+            body: {
+              title: 'PPCI — ' + dd.cliente, serviceType: 'PPCI', status: 'em_andamento',
+              summary: 'Análise de classificação PPCI gerada no sistema.'
+            }
+          }).then(function (res) {
+            var id = res.project && res.project.id;
+            if (id) {
+              var opt = el('option', '', 'PPCI — ' + dd.cliente);
+              opt.value = id;
+              inProjeto.appendChild(opt);
+              inProjeto.value = id;
+            }
+            return id;
+          });
+      garantirProjeto.then(function (projectId) {
+        if (!projectId) throw new Error('Não foi possível criar o projeto para salvar.');
+        return api('/documents', {
           method: 'POST',
           body: {
-            projectId: inProjeto.value, name: nome, mimeType: 'text/html',
+            projectId: projectId, name: nome, mimeType: 'text/html',
             contentBase64: btoa(unescape(encodeURIComponent(html))),
             category: 'PPCI', isApprovedDelivery: false
           }
-        }).then(function () {
-          toast('Relatório salvo nos documentos do projeto.');
-        }).catch(function (err) { toast(err.message, true); });
-      }));
-    }
+        });
+      }).then(function () {
+        toast('Relatório gerado e salvo nos documentos do projeto.');
+      }).catch(function (err) {
+        toast('Relatório aberto, mas não salvou: ' + err.message, true);
+      });
+    }));
     var fonteLine = el('p', 'item-meta');
     fonteLine.appendChild(el('span', '', 'Fonte oficial da norma: '));
     var fonteLink = el('a', '', r.corpo);
