@@ -89,6 +89,9 @@ const requestOut = (r) => r && ({
   id: r.id, projectId: r.project_id, createdBy: r.created_by,
   createdByName: r.created_by_name || undefined,
   title: r.title, description: r.description, body: r.description,
+  tipo: r.tipo || null, type: r.tipo || null,
+  urgencia: r.urgencia || null, urgency: r.urgencia || null,
+  arquivoNome: r.arquivo_nome || null, hasFile: !!r.arquivo_dados,
   status: r.status, response: r.response, respondedBy: r.responded_by,
   projectTitle: r.project_title || undefined,
   createdAt: r.created_at, updatedAt: r.updated_at,
@@ -952,15 +955,38 @@ function createApp({ pool, env = process.env } = {}) {
     const title = clean(req.body.title);
     const description = clean(req.body.description || req.body.body || req.body.message);
     if (!title && !description) throw bad('Descreva a alteração solicitada.');
+    const TIPOS = ['ajuste', 'correcao', 'complemento', 'duvida', 'outro'];
+    const URGENCIAS = ['baixa', 'normal', 'alta', 'urgente'];
+    const tipo = TIPOS.includes(req.body.tipo || req.body.type) ? (req.body.tipo || req.body.type) : 'ajuste';
+    const urgencia = URGENCIAS.includes(req.body.urgencia || req.body.urgency) ? (req.body.urgencia || req.body.urgency) : 'normal';
+    const arquivoNome = clean(req.body.arquivoNome || req.body.fileName) || null;
+    const arquivoTipo = clean(req.body.arquivoTipo || req.body.mimeType) || null;
+    let arquivoDados = typeof req.body.arquivoDados === 'string' ? req.body.arquivoDados
+      : (typeof req.body.contentBase64 === 'string' ? req.body.contentBase64 : null);
+    if (arquivoDados && arquivoDados.length > 7 * 1024 * 1024) throw bad('Arquivo acima do limite de 5 MB.');
+    if (!arquivoNome) arquivoDados = null;
     const id = crypto.randomUUID();
     const now = nowIso();
-    await q(`INSERT INTO change_requests (id, project_id, created_by, title, description, status,
-               created_at, updated_at) VALUES ($1,$2,$3,$4,$5,'aberta',$6,$6)`,
-      [id, projectId, req.user.id, title || null, description || null, now]);
+    await q(`INSERT INTO change_requests (id, project_id, created_by, title, description, tipo, urgencia,
+               arquivo_nome, arquivo_tipo, arquivo_dados, status, created_at, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'aberta',$11,$11)`,
+      [id, projectId, req.user.id, title || null, description || null, tipo, urgencia,
+       arquivoNome, arquivoTipo, arquivoDados, now]);
     await recordHistory(projectId, req.user.id, 'solicitacao_criada', 'request', id,
       `Solicitação de alteração criada: "${title || description}".`);
     const { rows } = await q('SELECT * FROM change_requests WHERE id = $1', [id]);
     res.status(201).json({ request: requestOut(rows[0]) });
+  }));
+
+  app.get('/api/requests/:id/arquivo', wrap(async (req, res) => {
+    const { rows } = await q('SELECT * FROM change_requests WHERE id = $1', [req.params.id]);
+    if (!rows.length || !rows[0].arquivo_dados) throw notFound('Arquivo não encontrado.');
+    const project = await getProjectRow(rows[0].project_id);
+    if (!canAccessProject(req.user, project)) throw notFound('Arquivo não encontrado.');
+    const buf = Buffer.from(rows[0].arquivo_dados, 'base64');
+    res.setHeader('Content-Type', rows[0].arquivo_tipo || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${String(rows[0].arquivo_nome || 'arquivo').replace(/"/g, '')}"`);
+    res.send(buf);
   }));
 
   app.patch('/api/requests/:id', requireRole('proprietario', 'funcionario'), wrap(async (req, res) => {

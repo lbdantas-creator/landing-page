@@ -102,6 +102,11 @@ CREATE TABLE IF NOT EXISTS change_requests (
   created_by TEXT,
   title TEXT,
   description TEXT,
+  tipo TEXT,
+  urgencia TEXT,
+  arquivo_nome TEXT,
+  arquivo_tipo TEXT,
+  arquivo_dados TEXT,
   status TEXT NOT NULL DEFAULT 'aberta',
   response TEXT,
   responded_by TEXT,
@@ -163,6 +168,12 @@ CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
 CREATE INDEX IF NOT EXISTS idx_events_project ON events(project_id);
 CREATE INDEX IF NOT EXISTS idx_documents_project ON documents(project_id);
 CREATE INDEX IF NOT EXISTS idx_requests_project ON change_requests(project_id);
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS tipo TEXT;
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS urgencia TEXT;
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS arquivo_nome TEXT;
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS arquivo_tipo TEXT;
+ALTER TABLE change_requests ADD COLUMN IF NOT EXISTS arquivo_dados TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_approvals_project ON approvals(project_id);
 CREATE INDEX IF NOT EXISTS idx_messages_project ON messages(project_id);
 CREATE INDEX IF NOT EXISTS idx_history_project ON history(project_id);
@@ -200,3 +211,4 @@ async function initDatabase(pool, env = process.env) {
 }
 
 module.exports = { SCHEMA_SQL, initSchema, seedOwner, initDatabase };
+
