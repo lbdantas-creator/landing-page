@@ -270,6 +270,27 @@ function createApp({ pool, env = process.env } = {}) {
     res.json({ ok: true });
   }));
 
+
+  // ---------- Medição do site público (CRM) ----------
+  const trackHits = new Map();
+  app.post('/api/track', wrap(async (req, res) => {
+    const ip = req.ip || 'sem-ip';
+    const nowMs = Date.now();
+    const rec = trackHits.get(ip);
+    if (!rec || nowMs - rec.first > 60 * 1000) trackHits.set(ip, { count: 1, first: nowMs });
+    else if (++rec.count > 120) return res.status(429).json({ ok: false });
+    const body = req.body || {};
+    const tipo = ['pageview', 'click', 'whatsapp'].includes(body.tipo) ? body.tipo : null;
+    if (!tipo) return res.status(400).json({ ok: false });
+    const cut = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
+    await q(`INSERT INTO site_events (id, tipo, pagina, topico, elemento, origem, dispositivo, sessao, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [crypto.randomUUID(), tipo, cut(body.pagina, 200), cut(body.topico, 80),
+       cut(body.elemento, 160), cut(body.origem, 80), cut(body.dispositivo, 30),
+       cut(body.sessao, 64), nowIso()]);
+    res.json({ ok: true });
+  }));
+
   app.use('/api', requireAuth);
 
   // ---------- Dashboard ----------
@@ -453,6 +474,84 @@ function createApp({ pool, env = process.env } = {}) {
       notes: pick('notes') !== undefined ? pick('notes') : null,
     };
   }
+
+
+  app.get('/api/crm/analytics', requireRole('proprietario'), wrap(async (req, res) => {
+    const dias = [7, 30, 90].includes(Number(req.query.dias)) ? Number(req.query.dias) : 30;
+    const desde = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
+    const { rows } = await q(
+      'SELECT tipo, pagina, topico, elemento, origem, dispositivo, sessao, created_at FROM site_events WHERE created_at >= $1 ORDER BY created_at DESC LIMIT 50000',
+      [desde]);
+    const clientes = await q('SELECT stage, source, created_at FROM crm_clients');
+    const conta = (lista, chave) => {
+      const mapa = {};
+      lista.forEach((x) => { const k = x[chave] || 'Não informado'; mapa[k] = (mapa[k] || 0) + 1; });
+      return Object.entries(mapa).map(([nome, total]) => ({ nome, total }))
+        .sort((x, y) => y.total - x.total);
+    };
+    const pageviews = rows.filter((r) => r.tipo === 'pageview');
+    const clicks = rows.filter((r) => r.tipo === 'click');
+    const whats = rows.filter((r) => r.tipo === 'whatsapp');
+    const visitantes = new Set(pageviews.map((r) => r.sessao).filter(Boolean)).size;
+    const leads = clientes.rows.filter((c) => (c.stage || 'lead') === 'lead').length;
+    const emNegociacao = clientes.rows.filter((c) => ['contato', 'proposta', 'negociacao'].includes(c.stage)).length;
+    const fechados = clientes.rows.filter((c) => c.stage === 'cliente').length;
+    const pct = (n, d) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
+    const topicos = conta(pageviews, 'topico');
+    const topicosWhats = conta(whats, 'topico');
+    const origens = conta(pageviews, 'origem');
+    const origensWhats = conta(whats, 'origem');
+    const insights = [];
+    if (!rows.length) {
+      insights.push({ titulo: 'Medição ativada agora',
+        texto: 'A contagem de cliques, origens e contatos pelo WhatsApp começa a partir da publicação. Volte em alguns dias para ver os primeiros números e recomendações com dados reais.' });
+    } else {
+      if (topicos.length) insights.push({ titulo: 'Tópico mais procurado: ' + topicos[0].nome,
+        texto: topicos[0].total + ' visitas no período. É a sua maior vitrine: reforce essa página com prova social, perguntas frequentes e um botão de WhatsApp bem visível, e produza conteúdo (Instagram/Google) apontando para ela.' });
+      const taxaWhats = pct(whats.length, visitantes || pageviews.length);
+      insights.push({ titulo: 'Conversão para WhatsApp: ' + taxaWhats + '%',
+        texto: whats.length + ' contatos pelo WhatsApp para ' + (visitantes || pageviews.length) + ' visitantes. ' +
+          (taxaWhats < 3 ? 'Está baixa: deixe o botão de WhatsApp fixo e visível, com texto de ação ("Pedir orçamento no WhatsApp") e resposta rápida — quem chama e espera, esfria.'
+            : taxaWhats < 8 ? 'Está razoável: teste chamadas mais diretas nas páginas mais visitadas e responda em minutos para não perder o lead quente.'
+            : 'Está forte: mantenha o atendimento rápido e registre cada contato no CRM para não perder o acompanhamento.') });
+      if (origens.length) insights.push({ titulo: 'Principal origem dos cliques: ' + origens[0].nome,
+        texto: origens[0].total + ' visitas vindas daí. Invista mais nesse canal e replique o formato que está trazendo gente; nos canais fracos, revise o link na bio e as postagens.' });
+      if (topicosWhats.length && topicos.length && topicosWhats[0].nome !== topicos[0].nome) {
+        insights.push({ titulo: 'Quem chama no WhatsApp procura: ' + topicosWhats[0].nome,
+          texto: 'É o tópico que mais gera contato, mesmo não sendo o mais visitado. Destaque esse serviço na página inicial e nas redes: ele converte melhor.' });
+      }
+      if (leads > 0 && fechados === 0) insights.push({ titulo: leads + ' lead(s) parados no início do funil',
+        texto: 'Lead sem próximo passo vira esquecimento. Para cada um: defina a próxima ação com data no CRM, envie proposta em até 48h e faça um follow-up curto no WhatsApp em 3 dias.' });
+      if (emNegociacao > 0) insights.push({ titulo: emNegociacao + ' em negociação/proposta',
+        texto: 'Aqui o dinheiro está mais perto: confirme a decisão com prazo ("consigo manter esse valor até sexta"), tire objeções com uma ligação curta e registre tudo nas notas do cliente.' });
+      if (fechados > 0) insights.push({ titulo: fechados + ' cliente(s) fechados no CRM',
+        texto: 'Peça avaliação/depoimento e indicação logo após a entrega — cliente satisfeito é a origem de lead mais barata que existe.' });
+      insights.push({ titulo: 'Rotina para transformar lead em cliente',
+        texto: '1) Responder o WhatsApp em minutos; 2) cadastrar o contato no CRM na hora, com origem e próxima ação; 3) proposta em até 48h; 4) follow-up em 3 e 7 dias; 5) ao fechar, gerar o login do cliente e pedir depoimento.' });
+    }
+    res.json({
+      dias, desde,
+      kpis: {
+        visitas: pageviews.length, visitantes, cliques: clicks.length,
+        whatsapp: whats.length, taxaWhatsApp: pct(whats.length, visitantes || pageviews.length),
+        leads, emNegociacao, clientes: fechados,
+        taxaFechamento: pct(fechados, clientes.rows.length)
+      },
+      funil: [
+        { etapa: 'Visitantes do site', total: visitantes || pageviews.length },
+        { etapa: 'Cliques no site', total: clicks.length },
+        { etapa: 'Contatos pelo WhatsApp', total: whats.length },
+        { etapa: 'Leads no CRM', total: leads },
+        { etapa: 'Em negociação', total: emNegociacao },
+        { etapa: 'Clientes fechados', total: fechados }
+      ],
+      topicos, topicosWhats, origens, origensWhats,
+      paginas: conta(pageviews, 'pagina').slice(0, 10),
+      elementos: conta(clicks.concat(whats), 'elemento').slice(0, 10),
+      dispositivos: conta(pageviews, 'dispositivo'),
+      insights
+    });
+  }));
 
   app.get('/api/crm/clients', requireRole('proprietario', 'funcionario'), wrap(async (req, res) => {
     const conditions = [];
