@@ -77,3 +77,17 @@ footer{background-color:#212529;display:flex;flex-direction:column;align-items:c
 
 /* Botão de WhatsApp nas cores do site: dourado Valis em vez do verde */
 .wpp img, img[src$="wpp.png"]{filter:hue-rotate(-85deg) saturate(.55) brightness(.98) drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+
+/* Canais de atendimento: cards minimalistas */
+.cards{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px}
+.card{background-color:transparent;border:none;border-top:1px solid rgba(200,178,114,.55);border-radius:0;box-shadow:none;padding:18px 2px 4px;display:flex;flex-direction:column}
+.card h3{font-size:20px;margin:0 0 8px}
+.card p{font-size:15px;color:#dddddd}
+.card .saiba-mais{margin-top:auto;padding:14px 0 0;border:none;border-radius:0;background-color:transparent;color:#c8b272;font-size:15px}
+.card .saiba-mais:hover{color:whitesmoke;background-color:transparent}
+
+/* Header transparente no topo; ganha a cor do site ao descer a página */
+header{position:fixed;top:0;left:0;right:0;background-color:transparent;border-bottom:2px solid transparent;transition:background-color .35s ease,border-color .35s ease}
+header.com-fundo{background-color:#212529;border-bottom-color:#c8b272}
+main>.container,main>section:first-child{padding-top:205px}
+@media (max-width:700px){main>.container,main>section:first-child{padding-top:265px}}
