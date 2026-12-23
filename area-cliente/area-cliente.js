@@ -1549,6 +1549,370 @@ function projectModal(project, onDone) {
   });
 }
 
+/* ---------------- Análise PPCI: classificação e relatório ---------------- */
+var PPCI_ESTADOS = {
+  AC: ['Acre', 'CBMAC', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMAC'],
+  AL: ['Alagoas', 'CBMAL', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMAL'],
+  AP: ['Amapá', 'CBMAP', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMAP'],
+  AM: ['Amazonas', 'CBMAM', 'Lei Estadual nº 2.812/2003, Decreto nº 24.054/2004 e Normas Técnicas do CBMAM'],
+  BA: ['Bahia', 'CBMBA', 'Lei Estadual nº 12.929/2013, Decreto nº 16.302/2015 e Instruções Técnicas do CBMBA (IT 01 e IT 42/2024)'],
+  CE: ['Ceará', 'CBMCE', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMCE'],
+  DF: ['Distrito Federal', 'CBMDF', 'legislação distrital de segurança contra incêndio e normas técnicas do CBMDF'],
+  ES: ['Espírito Santo', 'CBMES', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMES'],
+  GO: ['Goiás', 'CBMGO', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMGO'],
+  MA: ['Maranhão', 'CBMMA', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMA'],
+  MT: ['Mato Grosso', 'CBMMT', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMT'],
+  MS: ['Mato Grosso do Sul', 'CBMMS', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMS'],
+  MG: ['Minas Gerais', 'CBMMG', 'Decreto Estadual nº 47.998/2020 e Instruções Técnicas do CBMMG'],
+  PA: ['Pará', 'CBMPA', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMPA'],
+  PB: ['Paraíba', 'CBMPB', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPB'],
+  PR: ['Paraná', 'CBMPR', 'legislação estadual de segurança contra incêndio e normas de procedimento do CBMPR'],
+  PE: ['Pernambuco', 'CBMPE', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPE'],
+  PI: ['Piauí', 'CBMPI', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPI'],
+  RJ: ['Rio de Janeiro', 'CBMERJ', 'COSCIP (Decreto Estadual nº 42/2018) e Notas Técnicas do CBMERJ'],
+  RN: ['Rio Grande do Norte', 'CBMRN', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMRN'],
+  RS: ['Rio Grande do Sul', 'CBMRS', 'Lei Complementar nº 14.376/2013, Decreto nº 51.803/2014 e Resoluções Técnicas do CBMRS'],
+  RO: ['Rondônia', 'CBMRO', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMRO'],
+  RR: ['Roraima', 'CBMRR', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMRR'],
+  SC: ['Santa Catarina', 'CBMSC', 'Instruções Normativas do CBMSC'],
+  SP: ['São Paulo', 'CBPMESP', 'Decreto Estadual nº 63.911/2018 e Instruções Técnicas do CBPMESP'],
+  SE: ['Sergipe', 'CBMSE', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMSE'],
+  TO: ['Tocantins', 'CBMTO', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMTO']
+};
+var PPCI_OCUPACOES = [
+  ['A', 'Residencial'], ['B', 'Hospedagem'], ['C', 'Comercial'], ['D', 'Serviços profissionais / escritórios'],
+  ['E', 'Educacional / cultura física'], ['F', 'Local de reunião de público'], ['G', 'Serviços automotivos e assemelhados'],
+  ['H', 'Serviços de saúde e institucionais'], ['I', 'Industrial'], ['J', 'Depósito'], ['L', 'Explosivos'], ['M', 'Especial']
+];
+function ppciClassificar(d) {
+  var uf = d.uf || 'BA';
+  var est = PPCI_ESTADOS[uf] || PPCI_ESTADOS.BA;
+  var area = Number(d.area) || 0;
+  var pav = Number(d.pavimentos) || 1;
+  var lot = Number(d.lotacao) || 0;
+  var carga = Number(d.carga) || 0;
+  var glp = d.temGlp ? (Number(d.glp) || 0) : 0;
+  var liq = d.temLiquidos ? (Number(d.liquidos) || 0) : 0;
+  var riscoCarga = carga <= 0 ? 'A confirmar em vistoria'
+    : (carga <= 300 ? 'Baixa' : (carga <= 1200 ? 'Média' : 'Alta'));
+  var criterios = [];
+  var motivosCompleto = [];
+  if (area > 750) motivosCompleto.push('área construída acima de 750 m²');
+  if (pav > 3) motivosCompleto.push('altura acima de 3 pavimentos');
+  if (d.ocupacaoGrupo === 'L') motivosCompleto.push('ocupação do Grupo L (explosivos)');
+  if (d.subsolo === 'ocupado') motivosCompleto.push('subsolo com ocupação diversa de estacionamento');
+  if (d.ocupacaoGrupo === 'F' && lot > 100) motivosCompleto.push('local de reunião de público com lotação acima de 100 pessoas');
+  if (glp > 190 && uf === 'BA') motivosCompleto.push('central de GLP acima de 190 kg');
+  if (liq > 1000) motivosCompleto.push('armazenamento relevante de líquidos inflamáveis');
+  if (carga > 1200) motivosCompleto.push('carga de incêndio alta (acima de 1.200 MJ/m²)');
+
+  var tipo, licenca, descricao;
+  var licSimplificado = { SP: 'CLCB', BA: 'CLCB', RS: 'CLCB', RJ: 'CSCIP (simplificado)', SC: 'APPCI (simplificado)' }[uf] || 'CLCB / licença simplificada do estado';
+  var licVistoria = { RJ: 'CSCIP', RS: 'APPCI', SC: 'APPCI' }[uf] || 'AVCB';
+  if (motivosCompleto.length) {
+    tipo = uf === 'RS' ? 'PPCI na forma completa' : 'Projeto Técnico (PT)';
+    licenca = licVistoria;
+    descricao = 'Projeto completo, com análise prévia do Corpo de Bombeiros e vistoria para emissão da licença.';
+    criterios.push('Enquadramento fora dos limites do processo simplificado: ' + motivosCompleto.join('; ') + '.');
+  } else if (area > 0 && area <= 200 && pav <= 1 && d.subsolo === 'nao' && !glp && !liq && carga <= 300) {
+    tipo = uf === 'RS' ? 'PSPCI / CLCB' : 'Projeto Técnico Simplificado (PTS)';
+    licenca = licSimplificado;
+    descricao = 'Licenciamento simplificado por autodeclaração, sem vistoria prévia, mantidas as medidas de segurança instaladas.';
+    criterios.push('Edificação térrea até 200 m², sem subsolo e com riscos controlados.');
+  } else if (area <= 750 && pav <= 3) {
+    var precisaVistoria = d.subsolo !== 'nao' || glp > 0 || liq > 0 || carga > 300 ||
+      (d.ocupacaoGrupo === 'F' && lot > 0);
+    tipo = uf === 'RS' ? 'PSPCI' : 'Projeto Técnico Simplificado (PTS)';
+    licenca = precisaVistoria ? licVistoria : licSimplificado;
+    descricao = precisaVistoria
+      ? 'Processo simplificado com vistoria prévia do Corpo de Bombeiros para emissão da licença.'
+      : 'Licenciamento simplificado por autodeclaração, sem vistoria prévia, mantidas as medidas de segurança instaladas.';
+    criterios.push('Área construída até 750 m² e altura até 3 pavimentos, dentro dos limites do processo simplificado' +
+      (uf === 'BA' ? ' da IT 42 do CBMBA' : ' previstos na norma estadual') + '.');
+    if (d.subsolo === 'estacionamento') criterios.push('Subsolo exclusivamente para estacionamento.');
+    if (glp > 0) criterios.push('GLP de ' + glp + ' kg a atender à instrução técnica específica do estado.');
+    if (liq > 0) criterios.push('Líquidos inflamáveis de ' + liq + ' L a atender à instrução técnica específica do estado.');
+  } else {
+    tipo = 'A definir após vistoria';
+    licenca = licVistoria;
+    descricao = 'Informe área e pavimentos para a classificação preliminar.';
+    criterios.push('Dados insuficientes para enquadramento preliminar.');
+  }
+  var medidas = [
+    'Acesso de viatura na edificação',
+    'Saídas de emergência dimensionadas conforme a norma aplicável',
+    'Sinalização de emergência',
+    'Iluminação de emergência',
+    'Extintores portáteis distribuídos conforme o risco e a distância máxima de percurso',
+    'Controle de materiais de acabamento e revestimento (CMAR)'
+  ];
+  if (area > 750 || pav > 3 || carga > 300) medidas.push('Sistema de hidrantes e mangotinhos (quando exigido)');
+  if (lot > 100 || d.ocupacaoGrupo === 'F' || area > 750) {
+    medidas.push('Sistema de detecção e alarme de incêndio (quando exigido)');
+    medidas.push('Brigada de incêndio conforme população e ocupação');
+  }
+  if (pav > 1) medidas.push('Segurança estrutural contra incêndio, quando aplicável');
+  if (glp > 0) medidas.push('Central de GLP conforme a instrução técnica específica, com afastamentos e ventilação');
+  if (liq > 0) medidas.push('Armazenamento de líquidos inflamáveis conforme a instrução técnica específica');
+  return {
+    uf: uf, estado: est[0], corpo: est[1], norma: est[2], tipo: tipo, licenca: licenca,
+    descricao: descricao, criterios: criterios, medidas: medidas, riscoCarga: riscoCarga
+  };
+}
+function ppciRelatorioHtml(d, r) {
+  function esc(s) {
+    return String(s === undefined || s === null || s === '' ? 'Não informado' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  var hoje = new Date().toLocaleDateString('pt-BR');
+  var ocup = (PPCI_OCUPACOES.filter(function (o) { return o[0] === d.ocupacaoGrupo; })[0] || [])[1] || '';
+  var sub = { nao: 'Não possui', estacionamento: 'Exclusivamente estacionamento', ocupado: 'Com ocupação' }[d.subsolo] || 'Não informado';
+  function linha(k, v) {
+    return '<tr><td class="k">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>';
+  }
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">' +
+    '<title>Relatório Técnico de Classificação PPCI — Valis Engenharia</title><style>' +
+    'body{font-family:Arial,Helvetica,sans-serif;color:#222;background:#fff;margin:40px}' +
+    'h1{color:#8a6d2f;letter-spacing:2px;margin:0}.sub{color:#666;font-size:12px;margin:4px 0 14px}' +
+    '.linha{border-top:3px solid #c8b272;margin-bottom:22px}h2{text-align:center;font-size:18px;letter-spacing:1px}' +
+    '.centro{text-align:center;color:#666;font-size:12px;margin-bottom:20px}' +
+    '.secao{background:#c8b272;color:#181819;font-weight:bold;padding:7px 10px;border-radius:4px;margin:18px 0 0}' +
+    'table{width:100%;border-collapse:collapse}td{border:1px solid #ccc;padding:8px 10px;font-size:14px}' +
+    'td.k{font-weight:bold;width:38%;background:#f7f3e8}.caixa{border:1px solid #ccc;border-radius:6px;padding:12px 14px;margin-top:8px}' +
+    'ul{font-size:14px;line-height:1.7}.assinatura{text-align:center;margin-top:44px;font-size:14px}' +
+    '.assinatura .risco{border-top:1px solid #222;width:320px;margin:0 auto 8px}' +
+    '.rodape{border-top:1px solid #ccc;margin-top:34px;padding-top:8px;color:#777;font-size:11px;text-align:center}' +
+    '@media print{body{margin:18px}.noprint{display:none}}' +
+    '.btn{background:#c8b272;border:none;border-radius:24px;padding:13px 34px;font-size:15px;font-weight:bold;cursor:pointer}' +
+    '</style></head><body>' +
+    '<h1>VALIS ENGENHARIA</h1><p class="sub">Projetos • Regularização • PPCI • Segurança Contra Incêndio</p><div class="linha"></div>' +
+    '<h2>RELATÓRIO TÉCNICO DE CLASSIFICAÇÃO PPCI</h2>' +
+    '<p class="centro">Análise preliminar de enquadramento conforme ' + esc(r.norma) + ' (' + esc(r.corpo) + ')</p>' +
+    '<div class="secao">1. Identificação do Cliente</div><table>' +
+    linha('Cliente', d.cliente) + linha('CPF / CNPJ', d.documento) +
+    linha('Endereço da Edificação', d.endereco) +
+    linha('Município / UF', (d.cidade || 'Não informado') + ' / ' + r.uf) + '</table>' +
+    '<div class="secao">2. Caracterização da Edificação</div><table>' +
+    linha('Tipo de Ocupação', d.ocupacao || ocup) +
+    linha('Grupo / Divisão', d.ocupacaoGrupo + ' — ' + ocup) +
+    linha('Área Construída', d.area ? d.area + ' m²' : '') +
+    linha('Altura', d.altura ? d.altura + ' m' : '') +
+    linha('Número de Pavimentos', d.pavimentos ? d.pavimentos + ' pavimento(s)' : '') +
+    linha('População Estimada', d.lotacao ? d.lotacao + ' pessoas' : '') +
+    linha('Subsolo', sub) +
+    linha('Patrimônio Histórico', d.patrimonio ? 'Sim' : 'Não') + '</table>' +
+    '<div class="secao">3. Carga de Incêndio e Riscos Específicos</div><table>' +
+    linha('Carga de Incêndio Estimada', d.carga ? d.carga + ' MJ/m² — risco ' + r.riscoCarga : r.riscoCarga + ' (a confirmar em vistoria)') +
+    linha('GLP', d.temGlp ? (d.glp || 0) + ' kg' : 'Não possui') +
+    linha('Líquidos Inflamáveis', d.temLiquidos ? (d.liquidos || 0) + ' L' : 'Não possui') +
+    linha('Sistema Hidráulico Existente', 'A verificar em vistoria') +
+    linha('Casa de Máquinas / Áreas Técnicas', 'A verificar em vistoria') + '</table>' +
+    '<div class="secao">4. Resultado do Enquadramento</div><div class="caixa">' +
+    '<p><strong>Classificação:</strong> ' + esc(r.tipo) + '</p>' +
+    '<p><strong>Documento Aplicável:</strong> ' + esc(r.licenca) + '</p>' +
+    '<p><strong>Descrição:</strong> ' + esc(r.descricao) + '</p>' +
+    '<p><strong>Justificativa:</strong> ' + esc(r.criterios.join(' ')) + '</p></div>' +
+    '<div class="secao">5. Medidas de Proteção Contra Incêndio Requeridas</div><ul>' +
+    r.medidas.map(function (m) { return '<li>' + esc(m) + ';</li>'; }).join('') + '</ul>' +
+    '<div class="secao">6. Conclusão Técnica</div><div class="caixa"><p>Conclui-se, com base nas informações ' +
+    'fornecidas e nos critérios preliminares de ' + esc(r.norma) + ', que a edificação enquadra-se como ' +
+    esc(r.tipo) + ', sendo aplicável o documento ' + esc(r.licenca) + '. A confirmação definitiva do ' +
+    'enquadramento e das medidas de proteção depende de vistoria técnica presencial, análise de projetos e ' +
+    'verificação das condições reais da edificação, bem como da edição vigente da norma estadual no protocolo.</p></div>' +
+    '<div class="assinatura"><div class="risco"></div>' + esc(d.responsavel || 'Ellen Libório') +
+    '<br>Engenheira Civil — ' + esc(d.registro || 'CREA/BA ____________') + '<br>Valis Engenharia</div>' +
+    '<p class="rodape">Relatório emitido em ' + hoje + '. Documento técnico preliminar de referência interna — Valis Engenharia.</p>' +
+    '<p class="noprint" style="text-align:center"><button class="btn" onclick="window.print()">Baixar PDF / Imprimir</button></p>' +
+    '</body></html>';
+}
+function ppciForm(main, projects, prefill) {
+  clear(main);
+  var top = el('div', 'toolbar');
+  top.appendChild(btn('Voltar para projetos', '', 'home', function () { go('projetos'); }));
+  main.appendChild(top);
+  main.appendChild(el('h2', 'section-title', 'Análise de classificação PPCI'));
+  main.appendChild(el('p', 'greeting-sub',
+    'Preencha os dados da edificação. Ao selecionar o estado, o sistema aplica a norma do Corpo de Bombeiros ' +
+    'daquele estado, classifica o tipo de projeto e gera o relatório no padrão Valis para baixar ou imprimir.'));
+
+  var form = el('form', 'ppci-form');
+  form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+  function campo(label, input, span) {
+    var f = el('div', 'field' + (span ? ' span-2' : ''));
+    var id = 'ppci-' + Math.random().toString(36).slice(2, 9);
+    input.id = id;
+    var l = el('label', '', label);
+    l.htmlFor = id;
+    f.appendChild(l);
+    f.appendChild(input);
+    return f;
+  }
+  function texto(placeholder, value) {
+    var i = el('input'); i.type = 'text'; i.placeholder = placeholder || '';
+    if (value) i.value = value;
+    return i;
+  }
+  function numero(placeholder, value) {
+    var i = el('input'); i.type = 'number'; i.min = '0'; i.step = 'any'; i.placeholder = placeholder || '';
+    if (value !== undefined && value !== null) i.value = value;
+    return i;
+  }
+  function selecao(opcoes, value) {
+    var s = el('select');
+    opcoes.forEach(function (o) {
+      var opt = el('option', '', o[1]); opt.value = o[0]; s.appendChild(opt);
+    });
+    if (value) s.value = value;
+    return s;
+  }
+  function secao(titulo, campos) {
+    var c = card('doc', titulo);
+    var grid = el('div', 'form-grid');
+    campos.forEach(function (x) { grid.appendChild(x); });
+    c._body.appendChild(grid);
+    form.appendChild(finishCard(c));
+    return c;
+  }
+
+  var inCliente = texto('Digite o nome do cliente', prefill && prefill.clientName);
+  var inDocumento = texto('CPF ou CNPJ do cliente');
+  var inEndereco = texto('Endereço da edificação');
+  var inCidade = texto('Município');
+  var inUf = selecao(Object.keys(PPCI_ESTADOS).map(function (uf) {
+    return [uf, PPCI_ESTADOS[uf][0] + ' (' + uf + ')'];
+  }), 'BA');
+  var inOcupacao = texto('Digite a ocupação — ex.: agência bancária, loja, escola');
+  var inGrupo = selecao(PPCI_OCUPACOES.map(function (o) { return [o[0], o[0] + ' — ' + o[1]]; }), 'D');
+  var inCarga = numero('Digite o valor em MJ/m²');
+  var normaInfo = el('p', 'item-meta');
+  secao('Dados gerais', [
+    campo('Nome do cliente', inCliente, true),
+    campo('CPF / CNPJ', inDocumento), campo('Município', inCidade),
+    campo('Endereço da edificação', inEndereco, true),
+    campo('Selecione o estado', inUf), campo('Grupo de ocupação', inGrupo),
+    campo('Ocupação', inOcupacao, true),
+    campo('Carga de incêndio (MJ/m²)', inCarga)
+  ]);
+  form.appendChild(normaInfo);
+
+  var inArea = numero('Ex.: 850');
+  var inAltura = numero('Ex.: 6');
+  var inPav = numero('', 1);
+  var inLotacao = numero('Ex.: 50');
+  var inSubsolo = selecao([
+    ['nao', 'Não possui'], ['estacionamento', 'Só estacionamento'], ['ocupado', 'Com ocupação']
+  ], 'nao');
+  var inPatrimonio = selecao([['nao', 'Não'], ['sim', 'Sim']], 'nao');
+  var inLiquidos = numero('Litros');
+  var inGlp = numero('Quilos');
+  var chkLiquidos = el('input'); chkLiquidos.type = 'checkbox';
+  var chkGlp = el('input'); chkGlp.type = 'checkbox';
+  function risco(label, hint, chk, input) {
+    var row = el('div', 'ppci-risco');
+    var grow = el('div', 'grow');
+    grow.appendChild(el('span', 'item-title', label));
+    grow.appendChild(el('span', 'item-meta', hint));
+    row.appendChild(grow);
+    row.appendChild(input);
+    var sw = el('label', 'ppci-switch');
+    sw.appendChild(chk);
+    sw.appendChild(el('span', 'ppci-slider'));
+    row.appendChild(sw);
+    input.disabled = true;
+    chk.addEventListener('change', function () { input.disabled = !chk.checked; atualizar(); });
+    return row;
+  }
+  var carac = secao('Características da edificação', [
+    campo('Área construída (m²)', inArea), campo('Altura (m)', inAltura),
+    campo('Nº de pavimentos', inPav, true),
+    campo('Lotação (pessoas)', inLotacao), campo('Tipo de subsolo', inSubsolo),
+    campo('Patrimônio histórico', inPatrimonio)
+  ]);
+  carac._body.appendChild(el('p', 'ppci-riscos-titulo', 'Riscos específicos e sistemas'));
+  carac._body.appendChild(risco('Líquidos inflamáveis', 'Possui armazenamento?', chkLiquidos, inLiquidos));
+  carac._body.appendChild(risco('Gás (GLP)', 'Possui central de gás?', chkGlp, inGlp));
+
+  var inResponsavel = texto('Responsável técnico', 'Ellen Libório');
+  var inRegistro = texto('Ex.: CREA/BA 000000');
+  var inProjeto = selecao([['', 'Não salvar em projeto']].concat(
+    (projects || []).map(function (p) { return [p.id, projectTitle(p)]; })),
+    prefill ? prefill.id : '');
+  secao('Relatório', [
+    campo('Responsável técnico', inResponsavel), campo('Registro profissional', inRegistro),
+    campo('Salvar relatório nos documentos do projeto', inProjeto, true)
+  ]);
+
+  var resultado = el('div', 'ppci-resultado');
+  form.appendChild(resultado);
+  main.appendChild(form);
+
+  function dados() {
+    return {
+      cliente: inCliente.value.trim(), documento: inDocumento.value.trim(),
+      endereco: inEndereco.value.trim(), cidade: inCidade.value.trim(), uf: inUf.value,
+      ocupacao: inOcupacao.value.trim(), ocupacaoGrupo: inGrupo.value, carga: inCarga.value,
+      area: inArea.value, altura: inAltura.value, pavimentos: inPav.value,
+      lotacao: inLotacao.value, subsolo: inSubsolo.value,
+      patrimonio: inPatrimonio.value === 'sim',
+      temLiquidos: chkLiquidos.checked, liquidos: inLiquidos.value,
+      temGlp: chkGlp.checked, glp: inGlp.value,
+      responsavel: inResponsavel.value.trim(), registro: inRegistro.value.trim()
+    };
+  }
+  function atualizar() {
+    var d = dados();
+    var r = ppciClassificar(d);
+    normaInfo.textContent = 'Norma aplicada: ' + r.norma + ' — ' + r.corpo + '.';
+    clear(resultado);
+    var head = el('div', 'ppci-resultado-head');
+    head.appendChild(el('span', 'ppci-resultado-titulo', 'Resultado da análise'));
+    head.appendChild(badge(r.uf, 'muted'));
+    resultado.appendChild(head);
+    resultado.appendChild(el('p', 'ppci-resultado-label', 'Tipo de enquadramento'));
+    resultado.appendChild(el('p', 'ppci-resultado-tipo', r.tipo));
+    var lic = el('div', 'ppci-licenca');
+    var licLine = el('p');
+    licLine.appendChild(el('strong', 'ppci-licenca-nome', 'Licença:  '));
+    licLine.appendChild(el('strong', '', r.licenca));
+    lic.appendChild(licLine);
+    lic.appendChild(el('p', '', 'Descrição: ' + r.descricao));
+    resultado.appendChild(lic);
+    resultado.appendChild(el('p', 'ppci-resultado-label', 'Critérios aplicados (' + r.corpo + ')'));
+    r.criterios.forEach(function (c) {
+      resultado.appendChild(el('p', 'ppci-criterio', c));
+    });
+    var actions = el('div', 'card-actions');
+    actions.appendChild(btn('Gerar relatório em PDF', 'btn-gold btn-block', 'doc', function () {
+      var html = ppciRelatorioHtml(dados(), ppciClassificar(dados()));
+      var w = window.open('', '_blank');
+      if (!w) { toast('Permita pop-ups para abrir o relatório.', true); return; }
+      w.document.write(html);
+      w.document.close();
+    }));
+    if (inProjeto.value) {
+      actions.appendChild(btn('Salvar relatório no projeto', '', 'upload', function () {
+        var dd = dados();
+        var html = ppciRelatorioHtml(dd, ppciClassificar(dd));
+        var nome = 'Relatório de classificação PPCI — ' + (dd.cliente || 'cliente') + '.html';
+        api('/documents', {
+          method: 'POST',
+          body: {
+            projectId: inProjeto.value, name: nome, mimeType: 'text/html',
+            contentBase64: btoa(unescape(encodeURIComponent(html))),
+            category: 'PPCI', isApprovedDelivery: false
+          }
+        }).then(function () {
+          toast('Relatório salvo nos documentos do projeto.');
+        }).catch(function (err) { toast(err.message, true); });
+      }));
+    }
+    resultado.appendChild(actions);
+  }
+  form.addEventListener('input', atualizar);
+  form.addEventListener('change', atualizar);
+  atualizar();
+}
+
 function staffProjects(main) {
   return loadProjects(true).then(function (projects) {
     clear(main);
@@ -1558,6 +1922,9 @@ function staffProjects(main) {
         projectModal(null, function () { go('projetos'); });
       }));
     }
+    toolbar.appendChild(btn('Nova análise PPCI', '', 'doc', function () {
+      ppciForm(main, projects, null);
+    }));
     main.appendChild(toolbar);
     if (!projects.length) {
       main.appendChild(emptyState('folder', 'Nenhum projeto ainda', isOwner()
@@ -1583,6 +1950,9 @@ function staffProjects(main) {
         projectModal(p, function () { go('projetos'); });
       }));
       c._actions.appendChild(btn('Documentos', '', 'doc', function () { go('documentos'); }));
+      c._actions.appendChild(btn('Análise PPCI', '', 'checkCircle', function () {
+        ppciForm(main, projects, p);
+      }));
       grid.appendChild(finishCard(c));
     });
     main.appendChild(grid);
