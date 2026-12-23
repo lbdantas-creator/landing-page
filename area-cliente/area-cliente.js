@@ -2199,7 +2199,7 @@ function staffTasks(main) {
 VIEWS['proprietario:tarefas'] = staffTasks;
 VIEWS['funcionario:tarefas'] = staffTasks;
 
-function eventModal(event, projects, onDone) {
+function eventModal(event, projects, onDone, presetDate) {
   function toLocalInput(value) {
     var d = parseDate(value);
     if (!d) return '';
@@ -2211,7 +2211,7 @@ function eventModal(event, projects, onDone) {
     title: event ? 'Editar compromisso' : 'Novo compromisso',
     fields: [
       { name: 'title', label: 'Título', required: true, span: 2, value: event ? event.title : '', placeholder: 'Ex.: Reunião com o cliente' },
-      { name: 'startsAt', label: 'Início', type: 'datetime-local', required: true, value: event ? toLocalInput(event.startsAt) : '' },
+      { name: 'startsAt', label: 'Início', type: 'datetime-local', required: true, value: event ? toLocalInput(event.startsAt) : (presetDate || '') },
       { name: 'endsAt', label: 'Término', type: 'datetime-local', value: event ? toLocalInput(event.endsAt) : '' },
       {
         name: 'projectId', label: 'Projeto relacionado', type: 'select',
@@ -2247,29 +2247,44 @@ function staffAgenda(main) {
       .sort(function (a, b) { return String(a.startsAt || '').localeCompare(String(b.startsAt || '')); });
     var projects = results[1];
     clear(main);
-    var toolbar = el('div', 'toolbar');
-    toolbar.appendChild(btn('Novo compromisso', 'btn-gold', 'plus', function () {
+    var hoje = new Date();
+    var cursor = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    var selecionado = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+
+    var toolbar = el('div', 'toolbar agenda-toolbar');
+    toolbar.appendChild(el('p', 'greeting-sub', 'Gerencie compromissos e tarefas importantes.'));
+    toolbar.appendChild(btn('Adicionar compromisso', 'btn-gold agenda-add', 'plus', function () {
       eventModal(null, projects, function () { go('agenda'); });
     }));
     main.appendChild(toolbar);
-    if (!events.length) {
-      main.appendChild(emptyState('calendar', 'Agenda vazia',
-        'Nenhum compromisso cadastrado. Use "Novo compromisso" para agendar.'));
-      return;
+
+    var layout = el('div', 'agenda-layout');
+    var calCard = card('calendar', 'Calendário');
+    var sideCard = card('calendar', 'Próximos compromissos');
+    layout.appendChild(calCard);
+    layout.appendChild(sideCard);
+    main.appendChild(layout);
+    var diaHolder = el('div');
+    main.appendChild(diaHolder);
+
+    function chaveDia(d) {
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
-    var grid = el('div', 'grid');
+    var porDia = {};
     events.forEach(function (e) {
-      var c = card('calendar', e.title || 'Compromisso');
-      c._body.appendChild(kvGrid([
-        ['Início', fmtDateTime(e.startsAt)],
-        ['Término', e.endsAt ? fmtDateTime(e.endsAt) : '—'],
-        ['Projeto', e.projectTitle]
-      ]));
-      if (e.notes) c._body.appendChild(el('p', '', e.notes));
-      c._actions.appendChild(btn('Editar', 'btn-gold', 'request', function () {
+      var d = parseDate(e.startsAt);
+      if (!d) return;
+      var k = chaveDia(d);
+      (porDia[k] = porDia[k] || []).push(e);
+    });
+    var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+      'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+    function eventActions(c, e) {
+      c._actions.appendChild(btn('Editar', 'btn-gold btn-small', 'request', function () {
         eventModal(e, projects, function () { go('agenda'); });
       }));
-      c._actions.appendChild(btn('Excluir', 'btn-danger', 'trash', function () {
+      c._actions.appendChild(btn('Excluir', 'btn-danger btn-small', 'trash', function () {
         confirmModal('Excluir compromisso',
           'Excluir "' + (e.title || 'este compromisso') + '" da agenda?', 'Sim, excluir', true)
           .then(function (confirmed) {
@@ -2279,9 +2294,120 @@ function staffAgenda(main) {
               .catch(function (err) { toast(err.message, true); });
           });
       }));
-      grid.appendChild(finishCard(c));
-    });
-    main.appendChild(grid);
+    }
+    function renderDia() {
+      clear(diaHolder);
+      var lista = porDia[chaveDia(selecionado)] || [];
+      diaHolder.appendChild(el('h2', 'section-title',
+        'Compromissos de ' + selecionado.getDate() + ' de ' + MESES[selecionado.getMonth()] +
+        ' de ' + selecionado.getFullYear()));
+      if (!lista.length) {
+        diaHolder.appendChild(emptyState('calendar', 'Nenhum compromisso neste dia',
+          'Clique em "Adicionar compromisso" ou em outro dia do calendário.'));
+        return;
+      }
+      var grid = el('div', 'grid');
+      lista.forEach(function (e) {
+        var c = card('calendar', e.title || 'Compromisso');
+        c._body.appendChild(kvGrid([
+          ['Início', fmtDateTime(e.startsAt)],
+          ['Término', e.endsAt ? fmtDateTime(e.endsAt) : '—'],
+          ['Projeto', e.projectTitle]
+        ]));
+        if (e.notes) c._body.appendChild(el('p', '', e.notes));
+        eventActions(c, e);
+        grid.appendChild(finishCard(c));
+      });
+      diaHolder.appendChild(grid);
+    }
+    function renderCalendario() {
+      clear(calCard._body);
+      var nav = el('div', 'agenda-nav');
+      nav.appendChild(btn('‹', 'btn-small', null, function () {
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); renderCalendario();
+      }));
+      nav.appendChild(el('strong', 'agenda-mes',
+        MESES[cursor.getMonth()] + ' de ' + cursor.getFullYear()));
+      nav.appendChild(btn('›', 'btn-small', null, function () {
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); renderCalendario();
+      }));
+      nav.appendChild(btn('Hoje', 'btn-small', null, function () {
+        cursor = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+        selecionado = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+        renderCalendario(); renderDia();
+      }));
+      calCard._body.appendChild(nav);
+      var grade = el('div', 'agenda-grade');
+      ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(function (d) {
+        grade.appendChild(el('span', 'agenda-semana', d));
+      });
+      var primeiro = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+      var diasNoMes = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+      for (var v = 0; v < primeiro.getDay(); v++) grade.appendChild(el('span', 'agenda-dia vazio'));
+      for (var dia = 1; dia <= diasNoMes; dia++) {
+        (function (dia) {
+          var data = new Date(cursor.getFullYear(), cursor.getMonth(), dia);
+          var temEvento = !!(porDia[chaveDia(data)] || []).length;
+          var b = el('button', 'agenda-dia' + (temEvento ? ' com-compromisso' : '') +
+            (chaveDia(data) === chaveDia(hoje) ? ' hoje' : '') +
+            (chaveDia(data) === chaveDia(selecionado) ? ' selecionado' : ''));
+          b.type = 'button';
+          b.appendChild(el('span', '', String(dia)));
+          if (temEvento) b.appendChild(el('span', 'agenda-ponto'));
+          b.title = temEvento
+            ? (porDia[chaveDia(data)].length + ' compromisso(s) — clique para ver')
+            : 'Clique para agendar neste dia';
+          b.addEventListener('click', function () {
+            selecionado = data;
+            renderCalendario(); renderDia();
+            if (!temEvento) {
+              function pad(n) { return (n < 10 ? '0' : '') + n; }
+              eventModal(null, projects, function () { go('agenda'); },
+                data.getFullYear() + '-' + pad(data.getMonth() + 1) + '-' + pad(data.getDate()) + 'T09:00');
+            }
+          });
+          grade.appendChild(b);
+        })(dia);
+      }
+      calCard._body.appendChild(grade);
+      calCard._body.appendChild(el('p', 'item-meta',
+        'Dias dourados têm compromisso. Clique num dia para ver ou agendar.'));
+    }
+    function renderProximos() {
+      clear(sideCard._body);
+      var agora = new Date();
+      var proximos = events.filter(function (e) {
+        var d = parseDate(e.startsAt);
+        return d && d >= new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+      }).slice(0, 5);
+      if (!proximos.length) {
+        sideCard._body.appendChild(emptyState('calendar', 'Nada por aqui',
+          'Nenhum compromisso próximo. Adicione o primeiro pelo botão acima.'));
+        return;
+      }
+      proximos.forEach(function (e) {
+        var item = el('div', 'agenda-proximo');
+        var d = parseDate(e.startsAt);
+        var dataBox = el('div', 'agenda-proximo-data');
+        dataBox.appendChild(el('strong', '', String(d.getDate())));
+        dataBox.appendChild(el('span', '', MESES[d.getMonth()].slice(0, 3)));
+        item.appendChild(dataBox);
+        var grow = el('div', 'grow');
+        grow.appendChild(el('span', 'item-title', e.title || 'Compromisso'));
+        grow.appendChild(el('span', 'item-meta',
+          fmtDateTime(e.startsAt) + (e.projectTitle ? ' · ' + e.projectTitle : '')));
+        item.appendChild(grow);
+        item.addEventListener('click', function () {
+          selecionado = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          cursor = new Date(d.getFullYear(), d.getMonth(), 1);
+          renderCalendario(); renderDia();
+        });
+        sideCard._body.appendChild(item);
+      });
+    }
+    renderCalendario();
+    renderProximos();
+    renderDia();
   });
 }
 VIEWS['proprietario:agenda'] = staffAgenda;
