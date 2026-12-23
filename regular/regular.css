@@ -102,3 +102,13 @@ header nav{margin-left:auto}
 .left-links a.active{color:whitesmoke;font-weight:bold}
 .wpp img,img[src$="wpp.png"]{filter:hue-rotate(-95deg) saturate(.75) brightness(1.02) drop-shadow(0 4px 10px rgba(0,0,0,.45))}
 @media (max-width:900px){header{flex-wrap:wrap;padding:18px 20px}.left-links{flex-wrap:wrap;padding-right:0}header .nome{width:190px}}
+
+/* FAQ ao lado do card com imagem, como na página de PPCI */
+.faq-grade{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:35px}
+.faq-coluna{display:flex;flex-direction:column;gap:18px}
+.faq{max-width:none}
+.chamada{margin-top:0;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:280px;height:280px;padding:35px;border-radius:15px;box-sizing:border-box;background-image:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,.65)),url("../imagens/regular.png");background-size:cover;background-position:center;background-repeat:no-repeat}
+.chamada h2{font-family:cursive;font-size:25px;color:#c8b272;margin:0 0 15px;max-width:430px}
+.chamada p{font-family:cursive;font-size:18px;color:whitesmoke;line-height:1.4;margin:0 0 15px;max-width:430px}
+.chamada .botao-especialista{margin-top:0}
+@media (max-width:900px){.faq-grade{grid-template-columns:1fr}}
