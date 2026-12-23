@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2","pg":"^8.12.0"},"description":"Backend da área do cliente da Valis Engenharia (API REST + CRM)","devDependencies":{"pg-mem":"^3.0.0"},"engines":{"node":">=18"},"main":"src/server.js","name":"valis-area-cliente-backend","private":true,"scripts":{"start":"node src/server.js","test":"node --test test/*.test.js"},"version":"1.0.0"}
