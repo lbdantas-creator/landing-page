@@ -161,6 +161,7 @@ h3 {
 }
 .saiba-mais {
   display: inline-flex;
+  margin-top: auto;
   align-items: center;
   justify-content: center;
   align-self: center;
