@@ -440,3 +440,8 @@ button.funnel-stage { font: inherit; color: var(--text); cursor: pointer; }
 /* Ajuda: WhatsApp e e-mail como botões */
 .help-link{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;margin-top:10px;border:1px solid rgba(200,178,114,.55);border-radius:50px;color:#c8b272;text-decoration:none;font-weight:600;transition:background-color .25s ease,color .25s ease}
 .help-link:hover{background-color:#c8b272;color:#181819}
+
+/* Clientes: lista compacta, abre a ficha ao clicar */
+.client-compact-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:none;color:inherit;font:inherit;cursor:pointer;padding:4px 2px}
+.client-compact-row:hover .item-title{color:#c8b272}
+.client-compact-row .grow{display:flex;flex-direction:column;flex:1;min-width:0}

@@ -174,6 +174,13 @@ var APPROVAL_STATUS = {
   pendente: 'Aguardando sua aprovação', aguardando: 'Aguardando sua aprovação',
   aprovada: 'Aprovada', recusada: 'Recusada'
 };
+var REQUEST_TYPES = {
+  ajuste: 'Ajuste', correcao: 'Correção', complemento: 'Complemento',
+  duvida: 'Dúvida', outro: 'Outro'
+};
+var REQUEST_URGENCY = {
+  baixa: 'Baixa', normal: 'Normal', alta: 'Alta', urgente: 'Urgente'
+};
 var CRM_STAGES = [
   ['lead', 'Lead'], ['contato', 'Contato'], ['proposta', 'Proposta'],
   ['negociacao', 'Negociação'], ['cliente', 'Cliente'], ['perdido', 'Perdido']
@@ -467,6 +474,7 @@ var MENUS = {
   ],
   funcionario: [
     ['home', 'Home', 'home', 'Resumo dos seus projetos e prazos'],
+    ['clientes', 'Clientes', 'users', 'Clientes dos seus projetos: documentos e solicitações'],
     ['solicitacoes', 'Solicitações', 'request', 'Solicitações dos projetos atribuídos a você'],
     ['projetos', 'Projetos', 'folder', 'Projetos atribuídos a você'],
     ['tarefas', 'Tarefas', 'tasks', 'Suas tarefas e prazos'],
@@ -1028,14 +1036,35 @@ function newRequestModal(project, onDone) {
     subtitle: 'Descreva o que você quer ajustar em "' + projectTitle(project) + '".',
     fields: [
       { name: 'title', label: 'Título da solicitação', required: true, span: 2, placeholder: 'Ex.: Ajustar a posição da janela da sala' },
-      { name: 'description', label: 'Descrição', type: 'textarea', required: true, placeholder: 'Conte os detalhes do ajuste que você precisa.' }
+      {
+        name: 'tipo', label: 'Tipo de alteração', type: 'select', required: true, value: 'ajuste',
+        options: Object.keys(REQUEST_TYPES).map(function (k) { return { value: k, label: REQUEST_TYPES[k] }; })
+      },
+      {
+        name: 'urgencia', label: 'Caráter de urgência', type: 'select', required: true, value: 'normal',
+        options: Object.keys(REQUEST_URGENCY).map(function (k) { return { value: k, label: REQUEST_URGENCY[k] }; })
+      },
+      { name: 'description', label: 'Descrição', type: 'textarea', required: true, span: 2, placeholder: 'Conte os detalhes do ajuste que você precisa.' },
+      { name: 'file', label: 'Arquivo (opcional, até 5 MB)', type: 'file', span: 2, hint: 'Foto, PDF ou documento que ajude a entender o pedido.' }
     ],
     submitLabel: 'Enviar solicitação',
     submitIcon: 'send',
     onSubmit: function (values) {
-      return api('/requests', {
-        method: 'POST',
-        body: { projectId: project.id, title: values.title, description: values.description }
+      var body = {
+        projectId: project.id, title: values.title, description: values.description,
+        tipo: values.tipo, urgencia: values.urgencia
+      };
+      var prep = Promise.resolve();
+      if (values.file) {
+        if (values.file.size > MAX_FILE_BYTES) throw new Error('Arquivo acima do limite de 5 MB.');
+        prep = fileToBase64(values.file).then(function (base64) {
+          body.arquivoNome = values.file.name;
+          body.arquivoTipo = values.file.type || 'application/octet-stream';
+          body.arquivoDados = base64;
+        });
+      }
+      return prep.then(function () {
+        return api('/requests', { method: 'POST', body: body });
       }).then(function () {
         toast('Solicitação enviada. A equipe Valis vai analisar e responder por aqui.');
         if (onDone) onDone();
@@ -1155,8 +1184,29 @@ function requestCard(request, staffMode, onDone) {
   if (request.clientName) meta.push('Cliente: ' + request.clientName);
   if (meta.length) c._body.appendChild(el('p', 'item-meta', meta.join(' · ')));
   var statusLine = el('p');
+  if (request.tipo) statusLine.appendChild(badge(labelOf(REQUEST_TYPES, request.tipo), 'muted'));
+  if (request.urgencia) {
+    statusLine.appendChild(el('span', '', ' '));
+    statusLine.appendChild(badge('Urgência: ' + labelOf(REQUEST_URGENCY, request.urgencia),
+      request.urgencia === 'urgente' ? 'danger' : (request.urgencia === 'alta' ? 'warn' : 'muted')));
+  }
+  statusLine.appendChild(el('span', '', ' '));
   statusLine.appendChild(badge(labelOf(REQUEST_STATUS, request.status), statusBadgeKind(request.status)));
   c._body.appendChild(statusLine);
+  if (request.hasFile && request.arquivoNome) {
+    var arqLine = el('p');
+    arqLine.appendChild(el('span', '', 'Arquivo: ' + request.arquivoNome + ' '));
+    arqLine.appendChild(btn('Baixar arquivo', 'btn-small', 'download', function () {
+      api('/requests/' + encodeURIComponent(request.id) + '/arquivo', { blob: true }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = request.arquivoNome;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }).catch(function (err) { toast(err.message, true); });
+    }));
+    c._body.appendChild(arqLine);
+  }
   if (request.description) c._body.appendChild(el('p', '', request.description));
   if (request.response) {
     var resp = el('p');
@@ -2405,7 +2455,132 @@ function crmConvertModal(client, onDone) {
   });
 }
 
-VIEWS['proprietario:clientes'] = function (main) {
+
+/* Ficha completa do cliente: projetos, documentos e solicitações */
+function crmClientDetail(holder, client, backToList) {
+  clear(holder);
+  var isOwner = state.user.role === 'proprietario';
+  var top = el('div', 'toolbar');
+  top.appendChild(btn('Voltar para clientes', '', 'home', backToList));
+  if (isOwner) {
+    top.appendChild(btn('Editar', 'btn-gold', 'request', function () {
+      crmClientModal(client, function () { crmClientDetail(holder, client, backToList); });
+    }));
+  }
+  top.appendChild(btn('Notas', '', 'message', function () { crmNotesModal(client, null); }));
+  if (isOwner && client.convertedUserId) {
+    top.appendChild(btn('Alterar senha do acesso', '', 'key', function () {
+      openModal({
+        title: 'Alterar senha do acesso',
+        subtitle: 'Nova senha para ' + (client.name || 'este cliente') + '. Avise o cliente depois de salvar.',
+        fields: [{ name: 'password', label: 'Nova senha (gerada, pode alterar)', type: 'text', required: true, span: 2, value: gerarSenha(), autocomplete: 'off' }],
+        submitLabel: 'Salvar nova senha',
+        submitIcon: 'key',
+        onSubmit: function (values) {
+          return api('/users/' + encodeURIComponent(client.convertedUserId) + '/reset-password', {
+            method: 'POST', body: { password: values.password }
+          }).then(function () {
+            return mostrarCredenciais(client.name || 'Cliente', client.email || '', values.password, null);
+          });
+        }
+      });
+    }));
+  } else if (isOwner && !client.convertedUserId) {
+    top.appendChild(btn('Gerar login e senha', '', 'key', function () {
+      criarAcessoCliente(client.id, client.name, client.email, function () {
+        crmClientDetail(holder, client, backToList);
+      }).catch(function (err) { toast(err.message, true); });
+    }));
+  }
+  holder.appendChild(top);
+
+  var info = card('users', client.name || 'Cliente');
+  var line = el('p');
+  line.appendChild(badge(labelOf(Object.fromEntries(CRM_STAGES), client.stage || 'lead'),
+    statusBadgeKind(client.stage || 'lead')));
+  info._body.appendChild(line);
+  info._body.appendChild(kvGrid([
+    ['Empresa', client.company], ['E-mail', client.email],
+    ['Telefone', client.phone], ['Origem', client.source],
+    ['Próxima ação', client.nextAction
+      ? client.nextAction + (client.nextActionDate ? ' — ' + fmtDate(client.nextActionDate) : '')
+      : (client.nextActionDate ? fmtDate(client.nextActionDate) : '')]
+  ]));
+  if (Array.isArray(client.tags) && client.tags.length) {
+    var tags = el('p');
+    client.tags.forEach(function (tag) { tags.appendChild(el('span', 'tag', tag)); });
+    info._body.appendChild(tags);
+  }
+  holder.appendChild(finishCard(info));
+
+  var loading = loadingState('Carregando projetos, documentos e solicitações...');
+  holder.appendChild(loading);
+  Promise.all([
+    loadProjects(true),
+    apiSoft('/documents'),
+    apiSoft('/requests')
+  ]).then(function (results) {
+    loading.remove();
+    var projects = results[0].filter(function (p) {
+      return String(p.clientId || '') === String(client.id) ||
+        (client.convertedUserId && String(p.clientUserId || '') === String(client.convertedUserId));
+    });
+    var projectIds = projects.map(function (p) { return String(p.id); });
+    var docs = asArray(results[1], ['documents', 'items', 'data'])
+      .filter(function (d) { return projectIds.indexOf(String(d.projectId)) >= 0; });
+    var reqs = asArray(results[2], ['requests', 'items', 'data'])
+      .filter(function (r) { return projectIds.indexOf(String(r.projectId)) >= 0; });
+
+    var projCard = card('folder', 'Projetos do cliente');
+    if (!projects.length) {
+      projCard._body.appendChild(el('p', '', 'Nenhum projeto vinculado a este cliente ainda. Vincule em Projetos, escolhendo este cliente no cadastro do projeto.'));
+    } else {
+      var ul = el('ul', 'item-list');
+      projects.forEach(function (p) {
+        ul.appendChild(listItem(p.title || 'Projeto',
+          [p.serviceType, p.deliveryForecast ? 'Entrega: ' + fmtDate(p.deliveryForecast) : '']
+            .filter(Boolean).join(' · '),
+          badge(labelOf(PROJECT_STATUS, p.status), statusBadgeKind(p.status))));
+      });
+      projCard._body.appendChild(ul);
+    }
+    holder.appendChild(finishCard(projCard));
+
+    var docCard = card('doc', 'Documentos do cliente');
+    if (!docs.length) {
+      docCard._body.appendChild(el('p', '', 'Nenhum documento enviado ainda.'));
+    } else {
+      var dul = el('ul', 'item-list');
+      docs.forEach(function (d) { dul.appendChild(documentListItem(d)); });
+      docCard._body.appendChild(dul);
+    }
+    if (projects.length) {
+      docCard._actions.appendChild(btn('Enviar documento', 'btn-gold', 'upload', function () {
+        uploadDocumentModal(projects.length === 1 ? projects[0].id : null, projects, function () {
+          crmClientDetail(holder, client, backToList);
+        });
+      }));
+    }
+    holder.appendChild(finishCard(docCard));
+
+    holder.appendChild(el('h2', 'section-title', 'Solicitações do cliente'));
+    if (!reqs.length) {
+      holder.appendChild(emptyState('request', 'Nenhuma solicitação ainda',
+        'Quando o cliente pedir uma alteração, ela aparece aqui com tipo e urgência.'));
+    } else {
+      var grid = el('div', 'grid');
+      reqs.forEach(function (r) {
+        grid.appendChild(requestCard(r, true, function () { crmClientDetail(holder, client, backToList); }));
+      });
+      holder.appendChild(grid);
+    }
+  }).catch(function (err) {
+    loading.remove();
+    holder.appendChild(errorState(err.message, function () { crmClientDetail(holder, client, backToList); }));
+  });
+}
+
+VIEWS['proprietario:clientes'] = VIEWS['funcionario:clientes'] = function (main) {
   clear(main);
   var searchField = el('div', 'field');
   var searchLabel = el('label', '', 'Buscar cliente');
@@ -2436,9 +2611,11 @@ VIEWS['proprietario:clientes'] = function (main) {
   var toolbar = el('div', 'toolbar');
   toolbar.appendChild(searchField);
   toolbar.appendChild(stageField);
-  toolbar.appendChild(btn('Novo cliente', 'btn-gold', 'plus', function () {
-    crmClientModal(null, load);
-  }));
+  if (state.user.role === 'proprietario') {
+    toolbar.appendChild(btn('Novo cliente', 'btn-gold', 'plus', function () {
+      crmClientModal(null, load);
+    }));
+  }
   main.appendChild(toolbar);
 
   var funnelHolder = el('div');
@@ -2485,83 +2662,23 @@ VIEWS['proprietario:clientes'] = function (main) {
             : 'Cadastre o primeiro contato pelo botão "Novo cliente".'));
         return;
       }
-      var grid = el('div', 'grid');
+      var list = el('ul', 'item-list client-compact-list');
       clients.forEach(function (client) {
-        var c = card('users', client.name || 'Cliente');
-        var line = el('p');
-        var stageName = labelOf(Object.fromEntries(CRM_STAGES), client.stage || 'lead');
-        line.appendChild(badge(stageName, statusBadgeKind(client.stage || 'lead')));
-        c._body.appendChild(line);
-        c._body.appendChild(kvGrid([
-          ['Empresa', client.company],
-          ['E-mail', client.email],
-          ['Telefone', client.phone],
-          ['Origem', client.source],
-          ['Próxima ação', client.nextAction
-            ? client.nextAction + (client.nextActionDate ? ' — ' + fmtDate(client.nextActionDate) : '')
-            : (client.nextActionDate ? fmtDate(client.nextActionDate) : '')]
-        ]));
-        if (Array.isArray(client.tags) && client.tags.length) {
-          var tags = el('p');
-          client.tags.forEach(function (tag) { tags.appendChild(el('span', 'tag', tag)); });
-          c._body.appendChild(tags);
-        }
-        var stageQuick = el('div', 'field');
-        var stageQuickLabel = el('label', '', 'Mover no funil');
-        var stageQuickId = 'crm-stage-' + client.id;
-        stageQuickLabel.htmlFor = stageQuickId;
-        var stageQuickSelect = el('select');
-        stageQuickSelect.id = stageQuickId;
-        CRM_STAGES.forEach(function (s) {
-          var opt = el('option', '', s[1]);
-          opt.value = s[0];
-          stageQuickSelect.appendChild(opt);
-        });
-        stageQuickSelect.value = client.stage || 'lead';
-        stageQuickSelect.addEventListener('change', function () {
-          api('/crm/clients/' + encodeURIComponent(client.id), {
-            method: 'PATCH', body: { stage: stageQuickSelect.value }
-          }).then(function () {
-            toast('Etapa atualizada.');
-            load();
-          }).catch(function (err) { toast(err.message, true); load(); });
-        });
-        stageQuick.appendChild(stageQuickLabel);
-        stageQuick.appendChild(stageQuickSelect);
-        c._body.appendChild(stageQuick);
-
-        c._actions.appendChild(btn('Editar', 'btn-gold', 'request', function () {
-          crmClientModal(client, load);
-        }));
-        c._actions.appendChild(btn('Notas', '', 'message', function () {
-          crmNotesModal(client, load);
-        }));
-        if (client.convertedUserId) {
-          c._actions.appendChild(btn('Alterar senha do acesso', '', 'key', function () {
-            openModal({
-              title: 'Alterar senha do acesso',
-              subtitle: 'Nova senha para ' + (client.name || 'este cliente') + '. Avise o cliente depois de salvar.',
-              fields: [{ name: 'password', label: 'Nova senha (gerada, pode alterar)', type: 'text', required: true, span: 2, value: gerarSenha(), autocomplete: 'off' }],
-              submitLabel: 'Salvar nova senha',
-              submitIcon: 'key',
-              onSubmit: function (values) {
-                return api('/users/' + encodeURIComponent(client.convertedUserId) + '/reset-password', {
-                  method: 'POST', body: { password: values.password }
-                }).then(function () {
-                  return mostrarCredenciais(client.name || 'Cliente', client.email || '', values.password, load);
-                });
-              }
-            });
-          }));
-        } else if (client.stage !== 'cliente') {
-          c._actions.appendChild(btn('Gerar login e senha', '', 'key', function () {
-            criarAcessoCliente(client.id, client.name, client.email, load)
-              .catch(function (err) { toast(err.message, true); });
-          }));
-        }
-        grid.appendChild(finishCard(c));
+        var li = el('li');
+        var rowBtn = el('button', 'client-compact-row');
+        rowBtn.type = 'button';
+        var grow = el('span', 'grow');
+        grow.appendChild(el('span', 'item-title', client.name || 'Cliente'));
+        var meta = [client.company, client.phone].filter(Boolean).join(' · ');
+        if (meta) grow.appendChild(el('span', 'item-meta', meta));
+        rowBtn.appendChild(grow);
+        rowBtn.appendChild(badge(labelOf(Object.fromEntries(CRM_STAGES), client.stage || 'lead'),
+          statusBadgeKind(client.stage || 'lead')));
+        rowBtn.addEventListener('click', function () { crmClientDetail(holder, client, load); });
+        li.appendChild(rowBtn);
+        list.appendChild(li);
       });
-      holder.appendChild(grid);
+      holder.appendChild(list);
     }).catch(function (err) {
       clear(holder);
       holder.appendChild(errorState(err.message, load));
