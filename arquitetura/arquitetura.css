@@ -91,3 +91,14 @@ header{position:fixed;top:0;left:0;right:0;background-color:transparent;border-b
 header.com-fundo{background-color:#212529;border-bottom-color:#c8b272}
 main>.container,main>section:first-child{padding-top:205px}
 @media (max-width:700px){main>.container,main>section:first-child{padding-top:265px}}
+
+/* Header igual ao da Home em todas as páginas, transparente no topo */
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:0;padding:30px;position:fixed;top:0;left:0;right:0;background-color:transparent;border-bottom:2px solid transparent;transition:background-color .35s ease,border-color .35s ease;z-index:1000;box-sizing:border-box}
+header.com-fundo{background-color:#212529;border-bottom-color:#c8b272}
+header .nome{width:250px;max-width:250px;height:auto;flex:none}
+header nav{margin-left:auto}
+.left-links{margin:0 0 0 auto;display:flex;list-style:none;gap:20px;padding:0 20px 0 0;flex-wrap:nowrap}
+.left-links a{font-family:cursive;font-size:18px;color:#c8b272;text-decoration:none;white-space:nowrap}
+.left-links a.active{color:whitesmoke;font-weight:bold}
+.wpp img,img[src$="wpp.png"]{filter:hue-rotate(-95deg) saturate(.75) brightness(1.02) drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+@media (max-width:900px){header{flex-wrap:wrap;padding:18px 20px}.left-links{flex-wrap:wrap;padding-right:0}header .nome{width:190px}}
