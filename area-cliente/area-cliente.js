@@ -1550,34 +1550,131 @@ function projectModal(project, onDone) {
 }
 
 /* ---------------- Análise PPCI: classificação e relatório ---------------- */
+/* Base detalhada por estado — pesquisa em fontes oficiais dos Corpos de Bombeiros (dez/2026).
+   Campos: norma, simplificado (nome/limites/licença), completo, dispensa, fonte.
+   "confirmado:false" = limite não confirmado em fonte oficial acessível; tratar como preliminar. */
 var PPCI_ESTADOS = {
-  AC: ['Acre', 'CBMAC', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMAC'],
-  AL: ['Alagoas', 'CBMAL', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMAL'],
-  AP: ['Amapá', 'CBMAP', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMAP'],
-  AM: ['Amazonas', 'CBMAM', 'Lei Estadual nº 2.812/2003, Decreto nº 24.054/2004 e Normas Técnicas do CBMAM'],
-  BA: ['Bahia', 'CBMBA', 'Lei Estadual nº 12.929/2013, Decreto nº 16.302/2015 e Instruções Técnicas do CBMBA (IT 01 e IT 42/2024)'],
-  CE: ['Ceará', 'CBMCE', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMCE'],
-  DF: ['Distrito Federal', 'CBMDF', 'legislação distrital de segurança contra incêndio e normas técnicas do CBMDF'],
-  ES: ['Espírito Santo', 'CBMES', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMES'],
-  GO: ['Goiás', 'CBMGO', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMGO'],
-  MA: ['Maranhão', 'CBMMA', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMA'],
-  MT: ['Mato Grosso', 'CBMMT', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMT'],
-  MS: ['Mato Grosso do Sul', 'CBMMS', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMMS'],
-  MG: ['Minas Gerais', 'CBMMG', 'Decreto Estadual nº 47.998/2020 e Instruções Técnicas do CBMMG'],
-  PA: ['Pará', 'CBMPA', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMPA'],
-  PB: ['Paraíba', 'CBMPB', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPB'],
-  PR: ['Paraná', 'CBMPR', 'legislação estadual de segurança contra incêndio e normas de procedimento do CBMPR'],
-  PE: ['Pernambuco', 'CBMPE', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPE'],
-  PI: ['Piauí', 'CBMPI', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMPI'],
-  RJ: ['Rio de Janeiro', 'CBMERJ', 'COSCIP (Decreto Estadual nº 42/2018) e Notas Técnicas do CBMERJ'],
-  RN: ['Rio Grande do Norte', 'CBMRN', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMRN'],
-  RS: ['Rio Grande do Sul', 'CBMRS', 'Lei Complementar nº 14.376/2013, Decreto nº 51.803/2014 e Resoluções Técnicas do CBMRS'],
-  RO: ['Rondônia', 'CBMRO', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMRO'],
-  RR: ['Roraima', 'CBMRR', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMRR'],
-  SC: ['Santa Catarina', 'CBMSC', 'Instruções Normativas do CBMSC'],
-  SP: ['São Paulo', 'CBPMESP', 'Decreto Estadual nº 63.911/2018 e Instruções Técnicas do CBPMESP'],
-  SE: ['Sergipe', 'CBMSE', 'legislação estadual de segurança contra incêndio e instruções técnicas do CBMSE'],
-  TO: ['Tocantins', 'CBMTO', 'legislação estadual de segurança contra incêndio e normas técnicas do CBMTO']
+  AC: { nome: 'Acre', corpo: 'CBMAC', norma: 'Lei Estadual nº 1.137/1994, Decreto nº 3.867/2019 e Normas Técnicas do CBMAC (NT 01/2025)',
+    simplificado: { nome: 'Procedimento Simplificado', areaMax: 500, pavMax: 3, lotacaoMax: 100, liqMax: 250, glpMax: 65, licenca: 'Certificado de Aprovação (CA) — certificação simplificada' },
+    completo: { nome: 'Processo Técnico', licenca: 'Certificado de Aprovação (CA)' },
+    fonte: 'https://www.cbmac.ac.gov.br/wp-content/uploads/2025/10/NT-01-Procedimentos-administrativos_R02.pdf' },
+  AL: { nome: 'Alagoas', corpo: 'CBMAL', norma: 'Lei Estadual nº 7.456/2013, Decreto nº 55.175/2017 (COSCIE) e Instruções Técnicas do CBMAL (IT 01 e IT 02/2021)',
+    simplificado: { nome: 'Processo Simplificado (PS)', areaMax: 750, pavMax: 3, licenca: 'ASCB — Alvará Simplificado do Corpo de Bombeiros' },
+    intermediario: { nome: 'Processo Técnico Simplificado (PTS)', areaMax: 2000, alturaMax: 12, licenca: 'AVCB — Alvará de Vistoria do Corpo de Bombeiros' },
+    completo: { nome: 'Processo Técnico (PT)', licenca: 'AVCB — Alvará de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://saps-nova.cbm.al.gov.br/legislacao' },
+  AP: { nome: 'Amapá', corpo: 'CBMAP', norma: 'Lei Estadual nº 871/2004 (CSIP-AP) e Normas Técnicas do CBMAP (NT 003/2023 e NT 004/2023)',
+    simplificado: { nome: 'Processo Simplificado (certificação prévia)', areaMax: 750, pavMax: 3, licenca: 'Auto de Conformidade de Processo Simplificado', confirmado: false },
+    completo: { nome: 'Processo Técnico', licenca: 'Alvará de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://sistec.cbm.ap.gov.br/fluxos' },
+  AM: { nome: 'Amazonas', corpo: 'CBMAM', norma: 'Lei Estadual nº 2.812/2003, Decreto nº 24.054/2004 e Normas Técnicas do CBMAM (NT 02/2016 e NT 03/2024)',
+    simplificado: { nome: 'Processo Simplificado (PS)', areaMax: 750, pavMax: 3, lotacaoMax: 100, liqMax: 1000, glpMax: 190, licenca: 'ACPS — Auto de Conformidade do Processo Simplificado' },
+    completo: { nome: 'PSCIP / Projeto Técnico', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://sisgat.cbm.am.gov.br/legislacaos/download/175' },
+  BA: { nome: 'Bahia', corpo: 'CBMBA', norma: 'Lei Estadual nº 12.929/2013, Decreto nº 16.302/2015 e Instruções Técnicas do CBMBA (IT 01 e IT 42/2024)',
+    simplificado: { nome: 'Projeto Técnico Simplificado (PTS)', areaMax: 750, pavMax: 3, lotacaoMax: 100, glpMax: 190, licenca: 'CLCB — Certificado de Licença do Corpo de Bombeiros' },
+    completo: { nome: 'Projeto Técnico (PT)', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'http://www.ba.gov.br/bombeiros/sites/site-cbmba/files/migracao_2024/arquivos/files/2025-09/it_42-2024_-_projeto_tecnico_simplificado.pdf' },
+  CE: { nome: 'Ceará', corpo: 'CBMCE', norma: 'Lei Estadual nº 13.556/2004 (alterada pela Lei nº 16.361/2017), Normas Técnicas do CBMCE (NT 01/2024) e Portaria CBMCE nº 303/2024',
+    simplificado: { nome: 'Certificado de Conformidade Simplificado (autodeclaração)', areaMax: 750, pavMax: 3, cargaMax: 1200, licenca: 'CCS — Certificado de Conformidade Simplificado', confirmado: false },
+    completo: { nome: 'Projeto Técnico (PT)', licenca: 'Certificado de Conformidade (CC)' },
+    fonte: 'https://www.bombeiros.ce.gov.br/2024/09/18/comando-de-engenharia-intensifica-fiscalizacao-em-edificacoes-autodeclaradas/' },
+  DF: { nome: 'Distrito Federal', corpo: 'CBMDF', norma: 'Decreto nº 21.361/2000 (RSIP-DF), Normas Técnicas do CBMDF (NT 01/2016) e IN nº 01/2021-DESEG',
+    simplificado: { nome: 'PSCIP Simplificado', areaMax: 750, pavMax: 3, licenca: 'Parecer de Aprovação do PSCIP / vistoria para Licença de Funcionamento', confirmado: false,
+      obs: 'No DF o enquadramento simplificado depende das medidas exigidas pela NT 01 (saídas, sinalização, iluminação e extintores), não de um teto único de área.' },
+    completo: { nome: 'PSCIP (análise de projeto)', licenca: 'Parecer de Aprovação do PSCIP + Laudo para Habite-se / Licença de Funcionamento' },
+    fonte: 'https://segurancacontraincendio.cbm.df.gov.br/em-vigor/' },
+  ES: { nome: 'Espírito Santo', corpo: 'CBMES', norma: 'Lei Estadual nº 9.269/2009, Decreto nº 2.423-R/2009 (COSCIP) e Normas Técnicas do CBMES (NT 01)',
+    dispensa: { nome: 'Dispensa de alvará (risco I)', areaMax: 200, pavMax: 1, lotacaoMax: 60, liqMax: 150, glpMax: 39, licenca: 'Dispensado de alvará (medidas básicas obrigatórias)' },
+    simplificado: { nome: 'Processo Simplificado', areaMax: 900, alturaMax: 9, lotacaoMax: 100, liqMax: 1000, glpMax: 190, licenca: 'AAFCB (declaratório) ou ALCB (com vistoria)' },
+    completo: { nome: 'Projeto Técnico', licenca: 'ALCB — Alvará de Licença do Corpo de Bombeiros' },
+    fonte: 'https://cb.es.gov.br/casos-de-exigibilidade-de-projeto-tecnico' },
+  GO: { nome: 'Goiás', corpo: 'CBMGO', norma: 'Lei Estadual nº 15.802/2006 (Código Estadual de Segurança Contra Incêndio e Pânico) e Normas Técnicas do CBMGO (NT 01/2022)',
+    simplificado: { nome: 'Processo Simplificado (Certificação Prévia/Facilitada)', areaMax: 750, pavMax: 3, lotacaoMax: 199, liqMax: 500, glpMax: 190, licenca: 'CERCON — Certificado de Conformidade do Corpo de Bombeiros' },
+    completo: { nome: 'Processo Técnico', licenca: 'CERCON — Certificado de Conformidade do Corpo de Bombeiros' },
+    fonte: 'https://www.bombeiros.go.gov.br/wp-content/uploads/2022/03/NT-01-2022-Procedimentos-Administrativos-1-1.pdf' },
+  MA: { nome: 'Maranhão', corpo: 'CBMMA', norma: 'Lei Estadual nº 11.390/2020 e Normas Técnicas do CBMMA (NT 01 e NT 42)',
+    dispensa: { nome: 'Baixo risco (declaração)', areaMax: 200, pavMax: 2, licenca: 'Dispensado de licenciamento (medidas básicas obrigatórias)', confirmado: false },
+    simplificado: { nome: 'Processo Técnico Simplificado (PTS) — médio risco', areaMax: 750, alturaMax: 12, licenca: 'CA — Certificado de Aprovação', confirmado: false },
+    completo: { nome: 'Processo Técnico', licenca: 'CAP (projeto) + CA — Certificado de Aprovação' },
+    fonte: 'https://cbm.ssp.ma.gov.br/unidades-bm/unidades-administrativas/dat/legislacao-tecnica-dat/' },
+  MT: { nome: 'Mato Grosso', corpo: 'CBMMT', norma: 'Lei Estadual nº 12.149/2023 e Normas Técnicas do CBMMT (NTCB 01/2025)',
+    simplificado: { nome: 'Procedimento Simplificado (PS)', areaMax: 750, alturaMax: 12, licenca: 'CSCIP — Certificado de Segurança Contra Incêndio e Pânico' },
+    completo: { nome: 'PSCIP — Projeto Técnico (PTec)', licenca: 'ASCIP — Alvará de Segurança Contra Incêndio e Pânico' },
+    fonte: 'https://www.bombeiros.mt.gov.br/como-regularizar-sua-edificacao' },
+  MS: { nome: 'Mato Grosso do Sul', corpo: 'CBMMS', norma: 'Lei Estadual nº 4.335/2013 (Código de Segurança Contra Incêndio, Pânico e Outros Riscos) e Normas Técnicas do CBMMS (NT 01/2020 e NT 42/2019)',
+    dispensa: { nome: 'Dispensa de certificação (baixo risco)', areaMax: 200, lotacaoMax: 100, licenca: 'Dispensado de certificação (medidas básicas obrigatórias)' },
+    simplificado: { nome: 'Processo Técnico Simplificado (PTS) — PSCIP Tipo 2', areaMax: 900, pavMax: 3, alturaMax: 10, lotacaoMax: 100, liqMax: 1000, glpMax: 190, licenca: 'CVCBM — Certificado de Vistoria do Corpo de Bombeiros Militar' },
+    completo: { nome: 'PSCIP Tipo 1 (com projeto técnico)', licenca: 'CVCBM — Certificado de Vistoria do Corpo de Bombeiros Militar' },
+    fonte: 'https://www.bombeiros.ms.gov.br/cbmms-desburocratiza-processos-e-reduz-custo-de-vistoria-aos-estabelecimentos-com-publicacao-de-norma-tecnica/' },
+  MG: { nome: 'Minas Gerais', corpo: 'CBMMG', norma: 'Lei Estadual nº 14.130/2001, Decreto nº 47.998/2020 e Instruções Técnicas do CBMMG (IT 01)',
+    dispensa: { nome: 'Risco I — dispensa de licenciamento', areaMax: 200, licenca: 'Dispensado de licenciamento (medidas básicas obrigatórias)' },
+    simplificado: { nome: 'PTD — Projeto Técnico Declaratório (risco II)', areaMax: 930, licenca: 'CLCB — Certificado de Licença do Corpo de Bombeiros' },
+    intermediario: { nome: 'PTS — Projeto Técnico Simplificado (risco III, com vistoria)', areaMax: 930, alturaMax: 12, licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    completo: { nome: 'PT — Projeto Técnico', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://bombeiros.mg.gov.br/regularize-edificacao' },
+  PA: { nome: 'Pará', corpo: 'CBMPA', norma: 'Lei Estadual nº 9.234/2021 (Código Estadual de Segurança contra Incêndios e Emergências), Decreto nº 2.247/2022 (RSCIE) e Instruções Técnicas do CBMPA (IT 01)',
+    simplificado: { nome: 'Processo Simplificado', areaMax: 750, pavMax: 3, licenca: 'ACPS — Auto de Conformidade de Processo Simplificado' },
+    completo: { nome: 'Processo de Análise e Vistoria Técnica (Projeto Técnico)', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://www.bombeiros.pa.gov.br/revista/it01/parte-II/files/basic-html/page8.html' },
+  PB: { nome: 'Paraíba', corpo: 'CBMPB', norma: 'Lei Estadual nº 9.625/2011 (Código Estadual de Proteção contra Incêndio, Explosão e Controle de Pânico) e Normas Técnicas do CBMPB (NT 04/2023, NT 07/2023 e NT 11)',
+    simplificado: { nome: 'Processo Técnico Simplificado (PTS)', areaMax: 930, pavMax: 3, lotacaoMax: 100, liqMax: 1000, glpMax: 190, licenca: 'ACPS — Auto de Conformidade de Processo Simplificado' },
+    completo: { nome: 'PCI — Processo de Análise de Medidas de Segurança', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://bravo.bombeiros.pb.gov.br/portal/wp-content/uploads/2026/02/NT-07-CBMPB.pdf' },
+  PR: { nome: 'Paraná', corpo: 'CBMPR', norma: 'Lei Estadual nº 19.449/2018, Decreto nº 11.868/2018, CSCIP e Normas de Procedimento Técnico/Administrativo do CBMPR (NPTs e NPAs)',
+    dispensa: { nome: 'Baixo risco — dispensa de licenciamento', areaMax: 200, licenca: 'Documento de dispensa de licenciamento (medidas básicas obrigatórias)' },
+    simplificado: { nome: 'Memorial Simplificado / licenciamento simplificado (médio risco)', areaMax: 1500, alturaMax: 9, liqMax: 250, glpMax: 190, licenca: 'CLCB — Certificado de Licenciamento do Corpo de Bombeiros Militar' },
+    completo: { nome: 'PTPID — Projeto Técnico de Prevenção a Incêndio e a Desastres', licenca: 'CVCB — Certificado de Vistoria do Corpo de Bombeiros Militar' },
+    fonte: 'https://www.migra.pr.gov.br/servicos/Servicos/Licenciamento/Solicitar-licenciamento-do-Corpo-de-Bombeiros-MD3PPn36' },
+  PE: { nome: 'Pernambuco', corpo: 'CBMPE', norma: 'Lei Estadual nº 11.186/1994, Decreto nº 19.644/1997 (COSCIP) e Normas Técnicas do CBMPE (NT 1.01)',
+    simplificado: { nome: 'Processo Simplificado — Risco II (médio)', areaMax: 750, pavMax: 3, lotacaoMax: 100, licenca: 'AR/AVCB — Atestado de Regularidade / de Vistoria', confirmado: false },
+    completo: { nome: 'Projeto de Segurança Contra Incêndio e Pânico (PCI) — Risco III', licenca: 'AC (projeto) + AR/AVCB' },
+    fonte: 'https://www.bombeiros.pe.gov.br/index.php/informacoes/atestado-de-vistoria' },
+  PI: { nome: 'Piauí', corpo: 'CBMEPI', norma: 'Lei Estadual nº 5.483/2005, Decreto nº 17.688/2018 e Instruções Técnicas do CBMEPI (IT 01 e IT 42)',
+    simplificado: { nome: 'Projeto Técnico Simplificado (PTS)', areaMax: 900, pavMax: 3, lotacaoMax: 250, liqMax: 20000, licenca: 'CLCB (sem vistoria) ou ARCB (com vistoria)' },
+    completo: { nome: 'Projeto Técnico (PT)', licenca: 'ARCB — Atestado de Regularidade do Corpo de Bombeiros' },
+    fonte: 'http://www.cbm.pi.gov.br/download/201907/CBM01_9862594410.pdf' },
+  RJ: { nome: 'Rio de Janeiro', corpo: 'CBMERJ', norma: 'Decreto-Lei Estadual nº 247/1975, Decreto nº 42/2018 (COSCIP) e Notas Técnicas do CBMERJ (NT 1-01 e NT 1-04)',
+    simplificado: { nome: 'Procedimento simplificado — risco diferenciado', areaMax: 900, pavMax: 2, liqMax: 200, glpMax: 90, licenca: 'CAS — Certificado de Aprovação Simplificado',
+      obs: 'Exclui atividade de reunião de público, posto de combustível e materiais perigosos.' },
+    completo: { nome: 'PSCIP — Projeto de Segurança Contra Incêndio e Pânico', licenca: 'CA — Certificado de Aprovação (ou CAA, assistido)' },
+    fonte: 'https://www.cbmerj.rj.gov.br/notas-tecnicas/' },
+  RN: { nome: 'Rio Grande do Norte', corpo: 'CBMRN', norma: 'Lei Complementar Estadual nº 601/2017 (CESIP, alterada pela LC nº 704/2022) e Instruções Técnicas do CBMRN (IT 01 e IT 42)',
+    dispensa: { nome: 'Baixo risco — dispensa de licenciamento', areaMax: 200, licenca: 'Dispensado de licenciamento (medidas básicas obrigatórias)', confirmado: false },
+    simplificado: { nome: 'Processo Técnico Simplificado (PTS) — médio risco', areaMax: 930, pavMax: 3, lotacaoMax: 100, liqMax: 1000, glpMax: 190, licenca: 'CLCB — Certificado de Licenciamento do Corpo de Bombeiros', confirmado: false },
+    completo: { nome: 'Processo de alto risco (análise + vistoria)', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://www.cbm.rn.gov.br/materia/codigo-de-seguranca-contra-incendio-e-panico-entenda-o-grau-de-risco-da-area/' },
+  RS: { nome: 'Rio Grande do Sul', corpo: 'CBMRS', norma: 'Lei Complementar nº 14.376/2013, Decreto nº 51.803/2014 e Resoluções Técnicas do CBMRS (RT 05)',
+    dispensa: { nome: 'Dispensa de APPCI por baixo risco', areaMax: 200, pavMax: 2, glpMax: 26, licenca: 'Dispensado de APPCI (medidas básicas obrigatórias)' },
+    simplificado: { nome: 'PSPCI — Plano Simplificado de Prevenção e Proteção Contra Incêndio', areaMax: 750, pavMax: 3, licenca: 'APPCI — Alvará de Prevenção e Proteção Contra Incêndios' },
+    completo: { nome: 'PPCI na forma completa', licenca: 'APPCI — Alvará de Prevenção e Proteção Contra Incêndios' },
+    fonte: 'https://www.bombeiros.rs.gov.br/sistema-integrado-redesim-e-sol-cbmrs' },
+  RO: { nome: 'Rondônia', corpo: 'CBMRO', norma: 'Lei Estadual nº 3.924/2016, Decreto nº 21.425/2016 e Instruções Técnicas do CBMRO (IT 01/2023)',
+    simplificado: { nome: 'Procedimento Simplificado', areaMax: 750, pavMax: 3, lotacaoMax: 99, liqMax: 1000, glpMax: 190, licenca: 'ACPS — Auto de Conformidade de Procedimento Simplificado' },
+    completo: { nome: 'Processo Técnico', licenca: 'AVCIP — Auto de Vistoria Contra Incêndio e Pânico' },
+    fonte: 'https://www.cbm.ro.gov.br/wp-content/uploads/2024/01/5.IT_01___PROCEDIMENTOS_ADMINISTRATIVOS.pdf' },
+  RR: { nome: 'Roraima', corpo: 'CBMRR', norma: 'Lei Complementar Estadual nº 82/2004 (CEPCIE) e Normas Técnicas do CBMRR (NT 01 e NT 40/2019)',
+    simplificado: { nome: 'Projeto Técnico Simplificado (PTS)', areaMax: 750, pavMax: 3, licenca: 'CLCB — Certificado de Licença do Corpo de Bombeiros', confirmado: false },
+    completo: { nome: 'Projeto Técnico (PT)', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://cbm.rr.gov.br/servicos/avcb' },
+  SC: { nome: 'Santa Catarina', corpo: 'CBMSC', norma: 'Lei Estadual nº 16.157/2013, Decreto nº 1.908/2022 e Instruções Normativas do CBMSC (IN 1)',
+    dispensa: { nome: 'Risco I — dispensa de atos de liberação', areaMax: 200, licenca: 'Dispensado de liberação do CBMSC (exigências de segurança mantidas)' },
+    simplificado: { nome: 'Processo simplificado — riscos II e III', areaMax: 750, pavMax: 3, lotacaoMax: 200, liqMax: 250, glpMax: 190, licenca: 'RPCI (risco II) / atestado para funcionamento (risco III)' },
+    completo: { nome: 'Processo ordinário com PPCI (riscos IV e V)', licenca: 'Atestado para habite-se / funcionamento do CBMSC' },
+    fonte: 'https://documentoscbmsc.cbm.sc.gov.br/uploads/ab8c2bdadfee54d4097ac6cf1e1be128.pdf' },
+  SP: { nome: 'São Paulo', corpo: 'CBPMESP', norma: 'Lei Complementar Estadual nº 1.257/2015, Decreto nº 69.118/2024 e Instruções Técnicas do CBPMESP (IT 01 e IT 42)',
+    simplificado: { nome: 'PTS — Projeto Técnico Simplificado (com CLCB)', areaMax: 750, pavMax: 3, liqMax: 1000, glpMax: 190, licenca: 'CLCB — Certificado de Licença do Corpo de Bombeiros' },
+    intermediario: { nome: 'PTS com AVCB (vistoria, sem análise de plantas)', areaMax: 1500, alturaMax: 6, licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    completo: { nome: 'PT — Projeto Técnico', licenca: 'AVCB — Auto de Vistoria do Corpo de Bombeiros' },
+    fonte: 'https://doe.sp.gov.br/executivo/secretaria-da-seguranca-publica/portaria-n-ccb-021-812-2026-de-7-de-dezembro-de-2026-20261204113816712142336633' },
+  SE: { nome: 'Sergipe', corpo: 'CBMSE', norma: 'Lei Estadual nº 8.151/2016, Decreto nº 40.637/2020 e Instruções Técnicas do CBMSE (IT 01/2021 e IT 42/2020)',
+    simplificado: { nome: 'Processo Simplificado (PS) — risco médio', areaMax: 750, pavMax: 3, licenca: 'ACPS — Auto de Conformidade de Processo Simplificado' },
+    completo: { nome: 'Processo Completo (PC) com PSCIP', licenca: 'ARCB — Atestado de Regularidade do Corpo de Bombeiros' },
+    fonte: 'https://www.cbm.se.gov.br/wp-content/uploads/2020/08/decreto_40.637-1.pdf' },
+  TO: { nome: 'Tocantins', corpo: 'CBMTO', norma: 'Lei Estadual nº 3.798/2021 (Código de Segurança Contra Incêndio e Emergência) e Normas Técnicas do CBMTO (NT 01 e NT 32)',
+    simplificado: { nome: 'Processo Técnico Simplificado (PTS / PTS Digital)', areaMax: 750, pavMax: 3, licenca: 'Alvará de Segurança Contra Incêndio e Emergência Simplificado', confirmado: false },
+    completo: { nome: 'ProTec — Projeto Técnico de Segurança Contra Incêndio e Emergência', licenca: 'Alvará de Segurança Contra Incêndio e Emergência' },
+    fonte: 'https://prevenir.bombeiros.to.gov.br/files/pdf/nt/nova/NT_01.pdf' }
 };
 var PPCI_OCUPACOES = [
   ['A', 'Residencial'], ['B', 'Hospedagem'], ['C', 'Comercial'], ['D', 'Serviços profissionais / escritórios'],
@@ -1589,55 +1686,77 @@ function ppciClassificar(d) {
   var est = PPCI_ESTADOS[uf] || PPCI_ESTADOS.BA;
   var area = Number(d.area) || 0;
   var pav = Number(d.pavimentos) || 1;
+  var altura = Number(d.altura) || 0;
   var lot = Number(d.lotacao) || 0;
   var carga = Number(d.carga) || 0;
   var glp = d.temGlp ? (Number(d.glp) || 0) : 0;
   var liq = d.temLiquidos ? (Number(d.liquidos) || 0) : 0;
   var riscoCarga = carga <= 0 ? 'A confirmar em vistoria'
     : (carga <= 300 ? 'Baixa' : (carga <= 1200 ? 'Média' : 'Alta'));
-  var criterios = [];
-  var motivosCompleto = [];
-  if (area > 750) motivosCompleto.push('área construída acima de 750 m²');
-  if (pav > 3) motivosCompleto.push('altura acima de 3 pavimentos');
-  if (d.ocupacaoGrupo === 'L') motivosCompleto.push('ocupação do Grupo L (explosivos)');
-  if (d.subsolo === 'ocupado') motivosCompleto.push('subsolo com ocupação diversa de estacionamento');
-  if (d.ocupacaoGrupo === 'F' && lot > 100) motivosCompleto.push('local de reunião de público com lotação acima de 100 pessoas');
-  if (glp > 190 && uf === 'BA') motivosCompleto.push('central de GLP acima de 190 kg');
-  if (liq > 1000) motivosCompleto.push('armazenamento relevante de líquidos inflamáveis');
-  if (carga > 1200) motivosCompleto.push('carga de incêndio alta (acima de 1.200 MJ/m²)');
 
-  var tipo, licenca, descricao;
-  var licSimplificado = { SP: 'CLCB', BA: 'CLCB', RS: 'CLCB', RJ: 'CSCIP (simplificado)', SC: 'APPCI (simplificado)' }[uf] || 'CLCB / licença simplificada do estado';
-  var licVistoria = { RJ: 'CSCIP', RS: 'APPCI', SC: 'APPCI' }[uf] || 'AVCB';
-  if (motivosCompleto.length) {
-    tipo = uf === 'RS' ? 'PPCI na forma completa' : 'Projeto Técnico (PT)';
-    licenca = licVistoria;
-    descricao = 'Projeto completo, com análise prévia do Corpo de Bombeiros e vistoria para emissão da licença.';
-    criterios.push('Enquadramento fora dos limites do processo simplificado: ' + motivosCompleto.join('; ') + '.');
-  } else if (area > 0 && area <= 200 && pav <= 1 && d.subsolo === 'nao' && !glp && !liq && carga <= 300) {
-    tipo = uf === 'RS' ? 'PSPCI / CLCB' : 'Projeto Técnico Simplificado (PTS)';
-    licenca = licSimplificado;
-    descricao = 'Licenciamento simplificado por autodeclaração, sem vistoria prévia, mantidas as medidas de segurança instaladas.';
-    criterios.push('Edificação térrea até 200 m², sem subsolo e com riscos controlados.');
-  } else if (area <= 750 && pav <= 3) {
-    var precisaVistoria = d.subsolo !== 'nao' || glp > 0 || liq > 0 || carga > 300 ||
-      (d.ocupacaoGrupo === 'F' && lot > 0);
-    tipo = uf === 'RS' ? 'PSPCI' : 'Projeto Técnico Simplificado (PTS)';
-    licenca = precisaVistoria ? licVistoria : licSimplificado;
-    descricao = precisaVistoria
-      ? 'Processo simplificado com vistoria prévia do Corpo de Bombeiros para emissão da licença.'
-      : 'Licenciamento simplificado por autodeclaração, sem vistoria prévia, mantidas as medidas de segurança instaladas.';
-    criterios.push('Área construída até 750 m² e altura até 3 pavimentos, dentro dos limites do processo simplificado' +
-      (uf === 'BA' ? ' da IT 42 do CBMBA' : ' previstos na norma estadual') + '.');
-    if (d.subsolo === 'estacionamento') criterios.push('Subsolo exclusivamente para estacionamento.');
-    if (glp > 0) criterios.push('GLP de ' + glp + ' kg a atender à instrução técnica específica do estado.');
-    if (liq > 0) criterios.push('Líquidos inflamáveis de ' + liq + ' L a atender à instrução técnica específica do estado.');
-  } else {
-    tipo = 'A definir após vistoria';
-    licenca = licVistoria;
-    descricao = 'Informe área e pavimentos para a classificação preliminar.';
-    criterios.push('Dados insuficientes para enquadramento preliminar.');
+  function foraDoLimite(tier) {
+    var motivos = [];
+    if (!tier) return ['sem faixa definida'];
+    if (tier.areaMax && area > tier.areaMax) motivos.push('área de ' + area + ' m² acima do limite de ' + tier.areaMax + ' m²');
+    if (tier.pavMax && pav > tier.pavMax) motivos.push(pav + ' pavimentos acima do limite de ' + tier.pavMax);
+    if (tier.alturaMax && altura > tier.alturaMax) motivos.push('altura de ' + altura + ' m acima do limite de ' + tier.alturaMax + ' m');
+    if (tier.lotacaoMax && lot > tier.lotacaoMax) motivos.push('lotação de ' + lot + ' pessoas acima do limite de ' + tier.lotacaoMax);
+    if (tier.glpMax !== undefined && glp > tier.glpMax) motivos.push('GLP de ' + glp + ' kg acima do limite de ' + tier.glpMax + ' kg');
+    if (tier.liqMax !== undefined && liq > tier.liqMax) motivos.push('líquidos inflamáveis de ' + liq + ' L acima do limite de ' + tier.liqMax + ' L');
+    if (tier.cargaMax && carga > tier.cargaMax) motivos.push('carga de incêndio de ' + carga + ' MJ/m² acima do limite de ' + tier.cargaMax + ' MJ/m²');
+    return motivos;
   }
+  var agravantes = [];
+  if (d.ocupacaoGrupo === 'L') agravantes.push('ocupação do Grupo L (explosivos)');
+  if (d.subsolo === 'ocupado') agravantes.push('subsolo com ocupação diversa de estacionamento');
+  if (carga > 1200) agravantes.push('carga de incêndio alta (acima de 1.200 MJ/m²)');
+  if (d.patrimonio && uf === 'MG') agravantes.push('patrimônio histórico-cultural (eleva o risco em MG)');
+
+  var criterios = [];
+  var escolhido = null;
+  var faixas = [];
+  if (est.dispensa) faixas.push(est.dispensa);
+  faixas.push(est.simplificado);
+  if (est.intermediario) faixas.push(est.intermediario);
+  if (!agravantes.length && area > 0) {
+    for (var i = 0; i < faixas.length; i++) {
+      if (!foraDoLimite(faixas[i]).length) { escolhido = faixas[i]; break; }
+    }
+  }
+  var tipo, licenca, descricao;
+  if (escolhido) {
+    tipo = escolhido.nome;
+    licenca = escolhido.licenca;
+    descricao = escolhido === est.dispensa
+      ? 'Edificação de baixo risco dispensada do licenciamento prévio, mantidas as medidas básicas de segurança e a fiscalização do Corpo de Bombeiros.'
+      : 'Processo simplificado perante o ' + est.corpo + ', nos termos de ' + est.norma + '.';
+    var lim = [];
+    if (escolhido.areaMax) lim.push('área até ' + escolhido.areaMax + ' m²');
+    if (escolhido.pavMax) lim.push('até ' + escolhido.pavMax + ' pavimento(s)');
+    if (escolhido.alturaMax) lim.push('altura até ' + escolhido.alturaMax + ' m');
+    if (escolhido.lotacaoMax) lim.push('lotação até ' + escolhido.lotacaoMax + ' pessoas');
+    if (escolhido.glpMax !== undefined) lim.push('GLP até ' + escolhido.glpMax + ' kg');
+    if (escolhido.liqMax !== undefined) lim.push('líquidos inflamáveis até ' + escolhido.liqMax + ' L');
+    criterios.push('Enquadrado nos limites do ' + est.corpo + ' para esta faixa: ' + lim.join(', ') + '.');
+    if (escolhido.obs) criterios.push(escolhido.obs);
+    if (escolhido.confirmado === false) {
+      criterios.push('Atenção: os limites desta faixa não foram confirmados em fonte oficial acessível na pesquisa; conferir na norma vigente do ' + est.corpo + ' antes do protocolo.');
+    }
+  } else {
+    tipo = est.completo.nome;
+    licenca = est.completo.licenca;
+    descricao = 'Projeto completo, com análise prévia do ' + est.corpo + ' e vistoria para emissão da licença, nos termos de ' + est.norma + '.';
+    var motivos = agravantes.slice();
+    var ultima = faixas[faixas.length - 1];
+    foraDoLimite(ultima).forEach(function (m) { motivos.push(m); });
+    if (area <= 0) motivos.push('área construída não informada');
+    criterios.push('Fora dos limites do processo simplificado em ' + est.nome + ': ' +
+      (motivos.length ? motivos.join('; ') : 'características de maior risco') + '.');
+  }
+  if (d.subsolo === 'estacionamento') criterios.push('Subsolo exclusivamente para estacionamento.');
+  if (glp > 0) criterios.push('GLP de ' + glp + ' kg a atender à norma específica do estado.');
+  if (liq > 0) criterios.push('Líquidos inflamáveis de ' + liq + ' L a atender à norma específica do estado.');
+
   var medidas = [
     'Acesso de viatura na edificação',
     'Saídas de emergência dimensionadas conforme a norma aplicável',
@@ -1652,11 +1771,12 @@ function ppciClassificar(d) {
     medidas.push('Brigada de incêndio conforme população e ocupação');
   }
   if (pav > 1) medidas.push('Segurança estrutural contra incêndio, quando aplicável');
-  if (glp > 0) medidas.push('Central de GLP conforme a instrução técnica específica, com afastamentos e ventilação');
-  if (liq > 0) medidas.push('Armazenamento de líquidos inflamáveis conforme a instrução técnica específica');
+  if (glp > 0) medidas.push('Central de GLP conforme a norma específica, com afastamentos e ventilação');
+  if (liq > 0) medidas.push('Armazenamento de líquidos inflamáveis conforme a norma específica');
   return {
-    uf: uf, estado: est[0], corpo: est[1], norma: est[2], tipo: tipo, licenca: licenca,
-    descricao: descricao, criterios: criterios, medidas: medidas, riscoCarga: riscoCarga
+    uf: uf, estado: est.nome, corpo: est.corpo, norma: est.norma, fonte: est.fonte,
+    tipo: tipo, licenca: licenca, descricao: descricao, criterios: criterios,
+    medidas: medidas, riscoCarga: riscoCarga
   };
 }
 function ppciRelatorioHtml(d, r) {
@@ -1779,7 +1899,7 @@ function ppciForm(main, projects, prefill) {
   var inEndereco = texto('Endereço da edificação');
   var inCidade = texto('Município');
   var inUf = selecao(Object.keys(PPCI_ESTADOS).map(function (uf) {
-    return [uf, PPCI_ESTADOS[uf][0] + ' (' + uf + ')'];
+    return [uf, PPCI_ESTADOS[uf].nome + ' (' + uf + ')'];
   }), 'BA');
   var inOcupacao = texto('Digite a ocupação — ex.: agência bancária, loja, escola');
   var inGrupo = selecao(PPCI_OCUPACOES.map(function (o) { return [o[0], o[0] + ' — ' + o[1]]; }), 'D');
@@ -1906,6 +2026,12 @@ function ppciForm(main, projects, prefill) {
         }).catch(function (err) { toast(err.message, true); });
       }));
     }
+    var fonteLine = el('p', 'item-meta');
+    fonteLine.appendChild(el('span', '', 'Fonte oficial da norma: '));
+    var fonteLink = el('a', '', r.corpo);
+    fonteLink.href = r.fonte; fonteLink.target = '_blank'; fonteLink.rel = 'noopener';
+    fonteLine.appendChild(fonteLink);
+    resultado.appendChild(fonteLine);
     resultado.appendChild(actions);
   }
   form.addEventListener('input', atualizar);
@@ -2073,7 +2199,7 @@ function staffTasks(main) {
 VIEWS['proprietario:tarefas'] = staffTasks;
 VIEWS['funcionario:tarefas'] = staffTasks;
 
-function eventModal(event, projects, onDone) {
+function eventModal(event, projects, onDone, presetDate) {
   function toLocalInput(value) {
     var d = parseDate(value);
     if (!d) return '';
@@ -2085,7 +2211,7 @@ function eventModal(event, projects, onDone) {
     title: event ? 'Editar compromisso' : 'Novo compromisso',
     fields: [
       { name: 'title', label: 'Título', required: true, span: 2, value: event ? event.title : '', placeholder: 'Ex.: Reunião com o cliente' },
-      { name: 'startsAt', label: 'Início', type: 'datetime-local', required: true, value: event ? toLocalInput(event.startsAt) : '' },
+      { name: 'startsAt', label: 'Início', type: 'datetime-local', required: true, value: event ? toLocalInput(event.startsAt) : (presetDate || '') },
       { name: 'endsAt', label: 'Término', type: 'datetime-local', value: event ? toLocalInput(event.endsAt) : '' },
       {
         name: 'projectId', label: 'Projeto relacionado', type: 'select',
@@ -2121,29 +2247,44 @@ function staffAgenda(main) {
       .sort(function (a, b) { return String(a.startsAt || '').localeCompare(String(b.startsAt || '')); });
     var projects = results[1];
     clear(main);
-    var toolbar = el('div', 'toolbar');
-    toolbar.appendChild(btn('Novo compromisso', 'btn-gold', 'plus', function () {
+    var hoje = new Date();
+    var cursor = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    var selecionado = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+
+    var toolbar = el('div', 'toolbar agenda-toolbar');
+    toolbar.appendChild(el('p', 'greeting-sub', 'Gerencie compromissos e tarefas importantes.'));
+    toolbar.appendChild(btn('Adicionar compromisso', 'btn-gold agenda-add', 'plus', function () {
       eventModal(null, projects, function () { go('agenda'); });
     }));
     main.appendChild(toolbar);
-    if (!events.length) {
-      main.appendChild(emptyState('calendar', 'Agenda vazia',
-        'Nenhum compromisso cadastrado. Use "Novo compromisso" para agendar.'));
-      return;
+
+    var layout = el('div', 'agenda-layout');
+    var calCard = card('calendar', 'Calendário');
+    var sideCard = card('calendar', 'Próximos compromissos');
+    layout.appendChild(calCard);
+    layout.appendChild(sideCard);
+    main.appendChild(layout);
+    var diaHolder = el('div');
+    main.appendChild(diaHolder);
+
+    function chaveDia(d) {
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
-    var grid = el('div', 'grid');
+    var porDia = {};
     events.forEach(function (e) {
-      var c = card('calendar', e.title || 'Compromisso');
-      c._body.appendChild(kvGrid([
-        ['Início', fmtDateTime(e.startsAt)],
-        ['Término', e.endsAt ? fmtDateTime(e.endsAt) : '—'],
-        ['Projeto', e.projectTitle]
-      ]));
-      if (e.notes) c._body.appendChild(el('p', '', e.notes));
-      c._actions.appendChild(btn('Editar', 'btn-gold', 'request', function () {
+      var d = parseDate(e.startsAt);
+      if (!d) return;
+      var k = chaveDia(d);
+      (porDia[k] = porDia[k] || []).push(e);
+    });
+    var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+      'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+    function eventActions(c, e) {
+      c._actions.appendChild(btn('Editar', 'btn-gold btn-small', 'request', function () {
         eventModal(e, projects, function () { go('agenda'); });
       }));
-      c._actions.appendChild(btn('Excluir', 'btn-danger', 'trash', function () {
+      c._actions.appendChild(btn('Excluir', 'btn-danger btn-small', 'trash', function () {
         confirmModal('Excluir compromisso',
           'Excluir "' + (e.title || 'este compromisso') + '" da agenda?', 'Sim, excluir', true)
           .then(function (confirmed) {
@@ -2153,9 +2294,120 @@ function staffAgenda(main) {
               .catch(function (err) { toast(err.message, true); });
           });
       }));
-      grid.appendChild(finishCard(c));
-    });
-    main.appendChild(grid);
+    }
+    function renderDia() {
+      clear(diaHolder);
+      var lista = porDia[chaveDia(selecionado)] || [];
+      diaHolder.appendChild(el('h2', 'section-title',
+        'Compromissos de ' + selecionado.getDate() + ' de ' + MESES[selecionado.getMonth()] +
+        ' de ' + selecionado.getFullYear()));
+      if (!lista.length) {
+        diaHolder.appendChild(emptyState('calendar', 'Nenhum compromisso neste dia',
+          'Clique em "Adicionar compromisso" ou em outro dia do calendário.'));
+        return;
+      }
+      var grid = el('div', 'grid');
+      lista.forEach(function (e) {
+        var c = card('calendar', e.title || 'Compromisso');
+        c._body.appendChild(kvGrid([
+          ['Início', fmtDateTime(e.startsAt)],
+          ['Término', e.endsAt ? fmtDateTime(e.endsAt) : '—'],
+          ['Projeto', e.projectTitle]
+        ]));
+        if (e.notes) c._body.appendChild(el('p', '', e.notes));
+        eventActions(c, e);
+        grid.appendChild(finishCard(c));
+      });
+      diaHolder.appendChild(grid);
+    }
+    function renderCalendario() {
+      clear(calCard._body);
+      var nav = el('div', 'agenda-nav');
+      nav.appendChild(btn('‹', 'btn-small', null, function () {
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); renderCalendario();
+      }));
+      nav.appendChild(el('strong', 'agenda-mes',
+        MESES[cursor.getMonth()] + ' de ' + cursor.getFullYear()));
+      nav.appendChild(btn('›', 'btn-small', null, function () {
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); renderCalendario();
+      }));
+      nav.appendChild(btn('Hoje', 'btn-small', null, function () {
+        cursor = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+        selecionado = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+        renderCalendario(); renderDia();
+      }));
+      calCard._body.appendChild(nav);
+      var grade = el('div', 'agenda-grade');
+      ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].forEach(function (d) {
+        grade.appendChild(el('span', 'agenda-semana', d));
+      });
+      var primeiro = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+      var diasNoMes = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
+      for (var v = 0; v < primeiro.getDay(); v++) grade.appendChild(el('span', 'agenda-dia vazio'));
+      for (var dia = 1; dia <= diasNoMes; dia++) {
+        (function (dia) {
+          var data = new Date(cursor.getFullYear(), cursor.getMonth(), dia);
+          var temEvento = !!(porDia[chaveDia(data)] || []).length;
+          var b = el('button', 'agenda-dia' + (temEvento ? ' com-compromisso' : '') +
+            (chaveDia(data) === chaveDia(hoje) ? ' hoje' : '') +
+            (chaveDia(data) === chaveDia(selecionado) ? ' selecionado' : ''));
+          b.type = 'button';
+          b.appendChild(el('span', '', String(dia)));
+          if (temEvento) b.appendChild(el('span', 'agenda-ponto'));
+          b.title = temEvento
+            ? (porDia[chaveDia(data)].length + ' compromisso(s) — clique para ver')
+            : 'Clique para agendar neste dia';
+          b.addEventListener('click', function () {
+            selecionado = data;
+            renderCalendario(); renderDia();
+            if (!temEvento) {
+              function pad(n) { return (n < 10 ? '0' : '') + n; }
+              eventModal(null, projects, function () { go('agenda'); },
+                data.getFullYear() + '-' + pad(data.getMonth() + 1) + '-' + pad(data.getDate()) + 'T09:00');
+            }
+          });
+          grade.appendChild(b);
+        })(dia);
+      }
+      calCard._body.appendChild(grade);
+      calCard._body.appendChild(el('p', 'item-meta',
+        'Dias dourados têm compromisso. Clique num dia para ver ou agendar.'));
+    }
+    function renderProximos() {
+      clear(sideCard._body);
+      var agora = new Date();
+      var proximos = events.filter(function (e) {
+        var d = parseDate(e.startsAt);
+        return d && d >= new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+      }).slice(0, 5);
+      if (!proximos.length) {
+        sideCard._body.appendChild(emptyState('calendar', 'Nada por aqui',
+          'Nenhum compromisso próximo. Adicione o primeiro pelo botão acima.'));
+        return;
+      }
+      proximos.forEach(function (e) {
+        var item = el('div', 'agenda-proximo');
+        var d = parseDate(e.startsAt);
+        var dataBox = el('div', 'agenda-proximo-data');
+        dataBox.appendChild(el('strong', '', String(d.getDate())));
+        dataBox.appendChild(el('span', '', MESES[d.getMonth()].slice(0, 3)));
+        item.appendChild(dataBox);
+        var grow = el('div', 'grow');
+        grow.appendChild(el('span', 'item-title', e.title || 'Compromisso'));
+        grow.appendChild(el('span', 'item-meta',
+          fmtDateTime(e.startsAt) + (e.projectTitle ? ' · ' + e.projectTitle : '')));
+        item.appendChild(grow);
+        item.addEventListener('click', function () {
+          selecionado = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          cursor = new Date(d.getFullYear(), d.getMonth(), 1);
+          renderCalendario(); renderDia();
+        });
+        sideCard._body.appendChild(item);
+      });
+    }
+    renderCalendario();
+    renderProximos();
+    renderDia();
   });
 }
 VIEWS['proprietario:agenda'] = staffAgenda;
